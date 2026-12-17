@@ -382,6 +382,8 @@
 	"bbs.config.scrollbars.smoothness_intensity-comment": "Smoothing strength for scrolling and timeline zoom. Higher is softer and slower; lower is faster. 0 disables smoothing, 1 matches the previous intensity. Default: 0.75. Applies when scrolling smoothness is enabled",
 	"bbs.config.scrollbars.disable_smoothness_in_editors": "No smoothness in editors",
 	"bbs.config.scrollbars.disable_smoothness_in_editors-comment": "Disables smooth scrolling of track lists in keyframe and clip editors, even when global scrolling smoothness is enabled. Does not affect zoom smoothing",
+	"bbs.config.scrollbars.vertical_scrolling": "Vertical scrolling in menus",
+	"bbs.config.scrollbars.vertical_scrolling-comment": "Enables vertical scrolling and layout in menus that otherwise only scroll horizontally",
 	"bbs.config.scrollbars.title": "Scrollbars",
 	"bbs.config.scrollbars.tooltip": "Background options like color and texture to be used",
 	"bbs.config.scrollbars.width": "Thickness",

@@ -140,14 +140,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         {
             String string = link.toString();
 
-            if (string.contains(".png") || string.contains(GifFrames.EXTENSION)) list.add(string);
+            if (isSupportedTextureUrl(string)) list.add(string);
         }
 
         for (Link link : BBSMod.getProvider().getLinksFromPath(new Link("https", "")))
         {
             String string = link.toString();
 
-            if (string.contains(".png") || string.contains(GifFrames.EXTENSION)) list.add(string);
+            if (isSupportedTextureUrl(string)) list.add(string);
         }
 
         UIListOverlayPanel panel = new UIListOverlayPanel(UIKeys.TEXTURE_FIND_TITLE, callback);
@@ -161,6 +161,13 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
 
         UIOverlay.addOverlay(context, panel);
+    }
+
+    private static boolean isSupportedTextureUrl(String url)
+    {
+        String lower = url.toLowerCase();
+
+        return lower.contains(".png") || lower.contains(".jpg") || lower.contains(".jpeg") || lower.contains(".webp") || lower.contains(GifFrames.EXTENSION);
     }
 
     public UITexturePicker(Consumer<Link> callback)

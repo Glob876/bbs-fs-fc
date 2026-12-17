@@ -117,6 +117,7 @@ public class BBSSettings {
 	public static ValueBoolean scrollingSmoothness;
 	public static ValueFloat scrollingSmoothnessIntensity;
 	public static ValueBoolean scrollingDisableSmoothnessInEditors;
+	public static ValueBoolean scrollingVerticalMenus;
 
 	public static ValueBoolean multiskinMultiThreaded;
 
@@ -473,9 +474,14 @@ public class BBSSettings {
 		return Math.max(scale, 0.0001F);
 	}
 
+	public static boolean isVerticalScrollingEnabled()
+	{
+		return scrollingVerticalMenus != null && scrollingVerticalMenus.get();
+	}
+
 	public static boolean isHorizontalClipEditorEffective()
 	{
-		return editorHorizontalClipEditor.get();
+		return editorHorizontalClipEditor.get() && !isVerticalScrollingEnabled();
 	}
 
 	/**
@@ -706,6 +712,7 @@ public class BBSSettings {
 		scrollingSmoothness = builder.getBoolean("smoothness", true);
 		scrollingSmoothnessIntensity = builder.getFloat("smoothness_intensity", 0.75F, 0F, 2F).slider();
 		scrollingDisableSmoothnessInEditors = builder.getBoolean("disable_smoothness_in_editors", true);
+		scrollingVerticalMenus = builder.getBoolean("vertical_scrolling", false);
 
 		builder.category("tutorials", Icons.HELP);
 		enableCursorRendering = builder.getBoolean("cursor", false);

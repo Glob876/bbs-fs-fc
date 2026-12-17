@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.dashboard.textures.frames;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.textures.PixelMacro;
@@ -51,7 +52,11 @@ public class UIFrameStrip extends UIItemGrid<TextureAnimation.Frame>
 
         this.panel = panel;
 
-        this.horizontal();
+        if (!BBSSettings.isVerticalScrollingEnabled())
+        {
+            this.horizontal();
+        }
+
         this.multi();
         this.sorting();
         this.scroll.cancelScrolling();
@@ -79,7 +84,14 @@ public class UIFrameStrip extends UIItemGrid<TextureAnimation.Frame>
     {
         super.resize();
 
-        this.setCellSize(Math.max(MIN_CELL, this.area.h - this.layout.getHeader() - 8));
+        if (this.isHorizontal())
+        {
+            this.setCellSize(Math.max(MIN_CELL, this.area.h - this.layout.getHeader() - 8));
+        }
+        else
+        {
+            this.setCellSize(Math.max(MIN_CELL, Math.min(48, this.area.h - this.layout.getHeader() - 8)));
+        }
     }
 
     /* Hooks */

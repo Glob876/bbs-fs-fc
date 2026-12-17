@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.audio.AudioCacheManager;
 import mchorse.bbs_mod.audio.AudioReader;
+import mchorse.bbs_mod.audio.AudioReader;
 import mchorse.bbs_mod.audio.ColorCode;
 import mchorse.bbs_mod.audio.SoundLikeManager;
 import mchorse.bbs_mod.audio.SoundLikeManager.LikedSound;
@@ -208,7 +209,7 @@ public class UISoundOverlayPanel extends UIStringOverlayPanel
         for (Link link : BBSMod.getProvider().getLinksFromPath(Link.assets("audio")))
         {
             String pathLower = link.path.toLowerCase();
-            boolean supported = pathLower.endsWith(".wav") || pathLower.endsWith(".ogg");
+            boolean supported = AudioReader.isSupportedAudio(pathLower);
 
             if (supported)
             {

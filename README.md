@@ -1,9 +1,7 @@
-# BBS mod
+# BBS mod (bbs-fs-fc)
 
-BBS mod is a Minecraft mod for Fabric 1.20.4 and 1.20.1 (works on Forge as well) for creating animations within Minecraft. It has more features than that, but overall its main task is to facilitate making animated content within Minecraft. For more information, see BBS mod's [Modrinth](https://modrinth.com/mod/bbs-mod/) or [CurseForge](https://www.curseforge.com/minecraft/mc-mods/bbs-mod) pages.
+Я создал этот репозиторий чисто для себя, просто меня многое не устраивает в нынешнем BBS моде, и это я исправляю в этом форке. Только на 1.21.1 по двум причинам - потому что я на ней играю и снимаю, а еще потому что мне лень :D
 
-This repository is the source code of BBS mod. The `1.20.4` code is in the `master` branch, and `1.20.1` in `1.20.1` branch, which is usually just a merge of the `master` branch.
+Форк основан на [Wemppy4/bbs-fs](https://github.com/Wemppy4/bbs-fs) (оригинальный BBS mod от McHorse).
 
-If you'd like to contribute to BBS mod code-wise, I'm not looking for contributions. **Please fork the repository, and make your own version**.
-
-See `LICENSE.md` for information about the license.
+См. `LICENSE.md` для информации о лицензии (MIT).

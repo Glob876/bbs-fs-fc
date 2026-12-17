@@ -943,7 +943,7 @@ public class UITextureBrowser extends UIElement implements IFolderTreeHost
             return;
         }
 
-        UIFileDialogs.pickFile(UIKeys.TEXTURES_BROWSER_IMPORT_TITLE, into, new String[] {"*.png", "*.gif"}, UIKeys.TEXTURES_BROWSER_IMPORT_FILTER, (file) ->
+        UIFileDialogs.pickFile(UIKeys.TEXTURES_BROWSER_IMPORT_TITLE, into, new String[] {"*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif"}, UIKeys.TEXTURES_BROWSER_IMPORT_FILTER, (file) ->
         {
             if (file == null || !file.isFile())
             {

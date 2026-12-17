@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.ui.film.clips.modules;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.camera.clips.overwrite.PathClip;
 import mchorse.bbs_mod.camera.data.Position;
 import mchorse.bbs_mod.graphics.window.Window;
@@ -35,11 +36,17 @@ public class UIPointsModule extends UIAbstractModule
 
         this.picker = picker;
 
-        this.scroll.direction = ScrollDirection.HORIZONTAL;
+        boolean vertical = BBSSettings.isVerticalScrollingEnabled();
+
+        this.scroll.direction = vertical ? ScrollDirection.VERTICAL : ScrollDirection.HORIZONTAL;
         this.scroll.cancelScrolling();
-        /* The strip is all buttons, so a handle has nowhere to sit: the edge
-         * shadows tell that there's more to either side */
-        this.scroll.noScrollbar();
+
+        if (!vertical)
+        {
+            /* The strip is all buttons, so a handle has nowhere to sit: the edge
+             * shadows tell that there's more to either side */
+            this.scroll.noScrollbar();
+        }
 
         this.context((menu) ->
         {
@@ -53,7 +60,51 @@ public class UIPointsModule extends UIAbstractModule
     public void setIndex(int index)
     {
         this.index = index;
-        this.scroll.scrollIntoView(index * this.scroll.scrollItemSize);
+        this.scroll.scrollIntoView(this.getPointScrollOffset(index));
+    }
+
+    private int getColumnsCount()
+    {
+        if (this.scroll.direction != ScrollDirection.VERTICAL)
+        {
+            return Integer.MAX_VALUE;
+        }
+
+        return Math.max(1, this.area.w / this.scroll.scrollItemSize);
+    }
+
+    private int getPointScrollOffset(int index)
+    {
+        if (this.scroll.direction == ScrollDirection.VERTICAL)
+        {
+            int columns = this.getColumnsCount();
+
+            return (index / columns) * this.scroll.scrollItemSize;
+        }
+
+        return index * this.scroll.scrollItemSize;
+    }
+
+    private void updateScrollSize()
+    {
+        if (this.path == null)
+        {
+            return;
+        }
+
+        if (this.scroll.direction == ScrollDirection.VERTICAL)
+        {
+            int columns = this.getColumnsCount();
+            int rows = (int) Math.ceil(this.path.size() / (float) columns);
+
+            this.scroll.scrollSize = rows * this.scroll.scrollItemSize;
+        }
+        else
+        {
+            this.scroll.setSize(this.path.size());
+        }
+
+        this.scroll.clamp();
     }
 
     public void moveBack()
@@ -86,8 +137,8 @@ public class UIPointsModule extends UIAbstractModule
 
         this.index = MathUtils.clamp(this.index + 1, 0, this.path.points.size() - 1);
 
-        this.scroll.setSize(this.path.size());
-        this.scroll.scrollTo(this.index * this.scroll.scrollItemSize);
+        this.updateScrollSize();
+        this.scroll.scrollTo(this.getPointScrollOffset(this.index));
 
         if (this.picker != null)
         {
@@ -105,8 +156,8 @@ public class UIPointsModule extends UIAbstractModule
         this.path.points.remove(this.index);
 
         this.index = Math.max(this.index - 1, 0);
-        this.scroll.setSize(this.path.size());
-        this.scroll.scrollTo(this.index * this.scroll.scrollItemSize);
+        this.updateScrollSize();
+        this.scroll.scrollTo(this.getPointScrollOffset(this.index));
 
         if (this.picker != null)
         {
@@ -122,8 +173,15 @@ public class UIPointsModule extends UIAbstractModule
     {
         this.path = path;
         this.index = 0;
-        this.scroll.setSize(path.size());
-        this.scroll.clamp();
+        this.updateScrollSize();
+    }
+
+    @Override
+    public void resize()
+    {
+        super.resize();
+
+        this.updateScrollSize();
     }
 
     /**
@@ -148,7 +206,22 @@ public class UIPointsModule extends UIAbstractModule
             }
             else if (context.mouseButton == 0)
             {
-                int index = this.scroll.getIndex(mouseX, mouseY);
+                int index;
+
+                if (this.scroll.direction == ScrollDirection.VERTICAL)
+                {
+                    int size = this.scroll.scrollItemSize;
+                    int columns = this.getColumnsCount();
+                    int col = (mouseX - this.area.x) / size;
+                    int row = (mouseY - this.area.y + (int) this.scroll.getScroll()) / size;
+
+                    index = (col >= 0 && col < columns && row >= 0) ? row * columns + col : -1;
+                }
+                else
+                {
+                    index = this.scroll.getIndex(mouseX, mouseY);
+                }
+
                 int size = this.path.size();
 
                 if (index >= 0 && index < size)
@@ -215,15 +288,31 @@ public class UIPointsModule extends UIAbstractModule
         context.batcher.box(x, y, x + this.area.w, y + this.area.h, Colors.A50);
         context.batcher.clip(this.area, context);
 
+        int columns = this.getColumnsCount();
+        int itemSize = this.scroll.scrollItemSize;
+
         for (int i = 0; i < c; i++)
         {
             String label = String.valueOf(i);
-            int xx = this.area.x + i * this.scroll.scrollItemSize - (int) this.scroll.getScroll();
+            int xx;
+            int yy;
+
+            if (this.scroll.direction == ScrollDirection.VERTICAL)
+            {
+                xx = this.area.x + (i % columns) * itemSize;
+                yy = this.area.y + (i / columns) * itemSize - (int) this.scroll.getScroll();
+            }
+            else
+            {
+                xx = this.area.x + i * itemSize - (int) this.scroll.getScroll();
+                yy = y;
+            }
+
             int w = context.batcher.getFont().getWidth(label);
 
-            context.batcher.box(xx, y, xx + 20, y + 20, this.index == i ? 0xffcc1170 : 0xffff2280);
-            context.batcher.box(xx + 19, y, xx + 20, y + 20, Colors.A12);
-            context.batcher.textShadow(label, xx + 10 - w / 2, y + 6);
+            context.batcher.box(xx, yy, xx + itemSize, yy + itemSize, this.index == i ? 0xffcc1170 : 0xffff2280);
+            context.batcher.box(xx + itemSize - 1, yy, xx + itemSize, yy + itemSize, Colors.A12);
+            context.batcher.textShadow(label, xx + 10 - w / 2, yy + 6);
         }
 
         context.batcher.unclip(context);

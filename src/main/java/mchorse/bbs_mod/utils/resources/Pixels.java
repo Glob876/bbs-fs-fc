@@ -1,5 +1,6 @@
 package mchorse.bbs_mod.utils.resources;
 
+import mchorse.bbs_mod.utils.FFMpegUtils;
 import mchorse.bbs_mod.utils.IOUtils;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -10,6 +11,7 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
@@ -28,6 +30,15 @@ public class Pixels
     public static Pixels fromPNGStream(InputStream stream) throws IOException
     {
         ByteBuffer image = IOUtils.readByteBuffer(stream, 8 * 1024);
+
+        if (isWebP(image))
+        {
+            ByteBuffer decoded = decodeWebPToPNG(image);
+
+            MemoryUtil.memFree(image);
+            image = decoded;
+        }
+
         ByteBuffer pixels;
         int w;
         int h;
@@ -80,6 +91,82 @@ public class Pixels
         MemoryUtil.memFree(image);
 
         return new Pixels(pixels, w, h, bitsPerPixel);
+    }
+
+    private static boolean isWebP(ByteBuffer buffer)
+    {
+        if (buffer.remaining() < 12)
+        {
+            return false;
+        }
+
+        int pos = buffer.position();
+
+        return buffer.get(pos) == 'R' && buffer.get(pos + 1) == 'I' && buffer.get(pos + 2) == 'F' && buffer.get(pos + 3) == 'F'
+            && buffer.get(pos + 8) == 'W' && buffer.get(pos + 9) == 'E' && buffer.get(pos + 10) == 'B' && buffer.get(pos + 11) == 'P';
+    }
+
+    private static ByteBuffer decodeWebPToPNG(ByteBuffer webp) throws IOException
+    {
+        byte[] inputBytes = new byte[webp.remaining()];
+
+        webp.duplicate().get(inputBytes);
+
+        ProcessBuilder builder = new ProcessBuilder(
+            FFMpegUtils.getFFMPEG(),
+            "-v", "error",
+            "-i", "pipe:0",
+            "-vframes", "1",
+            "-f", "image2pipe",
+            "-vcodec", "png",
+            "pipe:1"
+        );
+
+        builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+
+        Process process = builder.start();
+        Thread writer = new Thread(() ->
+        {
+            try (OutputStream out = process.getOutputStream())
+            {
+                out.write(inputBytes);
+            }
+            catch (IOException ignored)
+            {}
+        }, "BBS-WebP-Writer");
+
+        writer.start();
+
+        ByteBuffer pngBuffer;
+
+        try (InputStream in = process.getInputStream())
+        {
+            pngBuffer = IOUtils.readByteBuffer(in, 8 * 1024);
+        }
+
+        try
+        {
+            writer.join();
+            int exitCode = process.waitFor();
+
+            if (exitCode != 0 || pngBuffer.remaining() == 0)
+            {
+                MemoryUtil.memFree(pngBuffer);
+                throw new IOException("FFmpeg failed to decode WebP image (exit code " + exitCode + ")");
+            }
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            MemoryUtil.memFree(pngBuffer);
+            throw new IOException("Interrupted while decoding WebP image", e);
+        }
+        finally
+        {
+            process.destroy();
+        }
+
+        return pngBuffer;
     }
 
     public static Pixels fromIntArray(int width, int height, int[] data)

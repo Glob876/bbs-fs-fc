@@ -79,10 +79,12 @@ public class TextureFiles
         return file != null && file.isDirectory();
     }
 
-    /** The picture files a browser lists and a picker offers: PNG, and GIF, which plays as an animation. */
+    /** The picture files a browser lists and a picker offers: PNG, JPG/JPEG, WebP, and GIF. */
     public static boolean isTexture(Link link)
     {
-        return link.path.endsWith(".png") || GifFrames.isGif(link);
+        String lower = link.path.toLowerCase();
+
+        return lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || GifFrames.isGif(link);
     }
 
     public static Link rename(Link link, String newName)

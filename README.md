@@ -1,7 +1,7 @@
 # BBS mod (bbs-fs-fc)
 
-Я создал этот репозиторий чисто для себя, просто меня многое не устраивает в нынешнем BBS моде, и это я исправляю в этом форке. Только на 1.21.1 по двум причинам - потому что я на ней играю и снимаю, а еще потому что мне лень :D
+I created this repository purely for myself — there's just a lot that bothers me in the current BBS mod, and I fix those things in this fork. It's 1.21.1-only for two reasons: because that's the version I play and film on, and because I'm lazy :D
 
-Форк основан на [Wemppy4/bbs-fs](https://github.com/Wemppy4/bbs-fs) (оригинальный BBS mod от McHorse).
+Based on [Wemppy4/bbs-fs](https://github.com/Wemppy4/bbs-fs) (original BBS mod by McHorse).
 
-См. `LICENSE.md` для информации о лицензии (MIT).
+See `LICENSE.md` for license information (MIT).

@@ -22,6 +22,7 @@ import mchorse.bbs_mod.ui.dashboard.panels.tabs.IUITabs;
 import mchorse.bbs_mod.ui.dashboard.panels.tabs.UIDataTabs;
 import mchorse.bbs_mod.ui.dashboard.textures.UITextureEditor;
 import mchorse.bbs_mod.ui.dashboard.textures.UITexturePainter;
+import mchorse.bbs_mod.ui.dashboard.textures.skin.UISkinEditorPanel;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
@@ -73,12 +74,55 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     public UIElement browseContent;
     public UITexturePainter painter;
 
+    private static final class OpenTab
+    {
+        public final UITextureEditor textureEditor;
+        public final UISkinEditorPanel skinEditor;
+
+        public OpenTab(UITextureEditor textureEditor)
+        {
+            this.textureEditor = textureEditor;
+            this.skinEditor = null;
+        }
+
+        public OpenTab(UISkinEditorPanel skinEditor)
+        {
+            this.textureEditor = null;
+            this.skinEditor = skinEditor;
+        }
+
+        public Link getLink()
+        {
+            return this.skinEditor != null ? this.skinEditor.getLink() : this.textureEditor.getTexture();
+        }
+
+        public boolean isSkin()
+        {
+            return this.skinEditor != null;
+        }
+
+        public void dispose()
+        {
+            if (this.skinEditor != null)
+            {
+                this.skinEditor.removeFromParent();
+                this.skinEditor.cleanUp();
+            }
+            else if (this.textureEditor != null)
+            {
+                this.textureEditor.removeFromParent();
+                this.textureEditor.deleteTexture();
+            }
+        }
+    }
+
     /**
      * Open textures shown as tabs 1..N (tab 0 is the file browser). Shared across every picker so the
      * dashboard manager and the "select texture" pop-up show one and the same set of tabs, and the tabs
      * survive a pop-up being closed and reopened.
      */
-    private static final List<UITextureEditor> EDITORS = new ArrayList<>();
+    private static final List<OpenTab> TABS = new ArrayList<>();
+    private UISkinEditorPanel activeSkinEditor;
     private int currentTab = 0;
 
     public UIElement buttons;
@@ -411,11 +455,11 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
             return;
         }
 
-        for (int i = 0; i < EDITORS.size(); i++)
+        for (int i = 0; i < TABS.size(); i++)
         {
-            UITextureEditor editor = EDITORS.get(i);
+            OpenTab tab = TABS.get(i);
 
-            if (editor.getTexture() != null && link.toString().equals(editor.getTexture().toString()))
+            if (!tab.isSkin() && tab.getLink() != null && link.toString().equals(tab.getLink().toString()))
             {
                 this.showTab(i + 1);
 
@@ -431,14 +475,47 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
 
         editor.setEditing(true);
-        EDITORS.add(editor);
-        this.showTab(EDITORS.size());
+        TABS.add(new OpenTab(editor));
+        this.showTab(TABS.size());
 
         if (this.initialModelPreview != null && !this.initialModelPreview.isEmpty())
         {
             this.painter.openModelPreview(this.initialModelPreview);
             this.initialModelPreview = null;
         }
+    }
+
+    /**
+     * Opens {@code link} in the 3D Minecraft skin editor tab (separate from the generic 2D painter).
+     */
+    public void openSkinEditor(Link link)
+    {
+        if (link == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < TABS.size(); i++)
+        {
+            OpenTab tab = TABS.get(i);
+
+            if (tab.isSkin() && tab.getLink() != null && link.toString().equals(tab.getLink().toString()))
+            {
+                this.showTab(i + 1);
+
+                return;
+            }
+        }
+
+        UISkinEditorPanel skinEditor = UISkinEditorPanel.open(link, this::onTextureSaved);
+
+        if (skinEditor == null)
+        {
+            return;
+        }
+
+        TABS.add(new OpenTab(skinEditor));
+        this.showTab(TABS.size());
     }
 
     /** Opens {@code link} like {@link #openTexture} and turns its animation on, if it wasn't already. */
@@ -454,18 +531,43 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
         }
     }
 
-    /** Shows tab {@code index}: the file browser for tab 0, otherwise the painter for editor {@code index - 1}. */
+    /** Shows tab {@code index}: the file browser for tab 0, otherwise the painter or skin editor for tab {@code index - 1}. */
     private void showTab(int index)
     {
         this.currentTab = index;
 
-        boolean browse = index == 0;
-        UITextureEditor editor = browse ? null : EDITORS.get(index - 1);
+        if (this.activeSkinEditor != null)
+        {
+            this.activeSkinEditor.removeFromParent();
+            this.activeSkinEditor = null;
+        }
 
-        this.painter.setEditor(editor);
-        this.painter.setVisible(!browse);
-        this.painter.setActionsVisible(!browse);
-        this.browseContent.setVisible(browse);
+        boolean browse = index == 0;
+        OpenTab tab = browse ? null : TABS.get(index - 1);
+        boolean skin = tab != null && tab.isSkin();
+
+        if (skin)
+        {
+            this.painter.setEditor(null);
+            this.painter.setVisible(false);
+            this.painter.setActionsVisible(false);
+            this.browseContent.setVisible(false);
+
+            this.activeSkinEditor = tab.skinEditor;
+            this.activeSkinEditor.removeFromParent();
+            this.activeSkinEditor.relative(this.topBar).y(1F).w(1F).hTo(this.area, 1F);
+            this.activeSkinEditor.setVisible(true);
+            this.add(this.activeSkinEditor);
+        }
+        else
+        {
+            UITextureEditor editor = browse ? null : tab.textureEditor;
+
+            this.painter.setEditor(editor);
+            this.painter.setVisible(!browse);
+            this.painter.setActionsVisible(!browse);
+            this.browseContent.setVisible(browse);
+        }
 
         this.tabs.sync();
         this.resize();
@@ -478,7 +580,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
      */
     public void syncToSharedTabs()
     {
-        if (this.currentTab < 0 || this.currentTab > EDITORS.size())
+        if (this.currentTab < 0 || this.currentTab > TABS.size())
         {
             this.currentTab = 0;
         }
@@ -516,19 +618,29 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
      */
     private void onTextureRenamed(UITextureEditor editor, Link newLink)
     {
-        for (int i = EDITORS.size() - 1; i >= 0; i--)
-        {
-            UITextureEditor other = EDITORS.get(i);
+        int currentIndex = 1;
 
-            if (other != editor && newLink.equals(other.getTexture()))
+        for (int i = TABS.size() - 1; i >= 0; i--)
+        {
+            OpenTab other = TABS.get(i);
+
+            if (!other.isSkin() && other.textureEditor != editor && newLink.equals(other.getLink()))
             {
-                other.removeFromParent();
-                other.deleteTexture();
-                EDITORS.remove(i);
+                other.dispose();
+                TABS.remove(i);
             }
         }
 
-        this.currentTab = EDITORS.indexOf(editor) + 1;
+        for (int i = 0; i < TABS.size(); i++)
+        {
+            if (TABS.get(i).textureEditor == editor)
+            {
+                currentIndex = i + 1;
+                break;
+            }
+        }
+
+        this.currentTab = currentIndex;
         this.tabs.sync();
     }
 
@@ -543,7 +655,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public int getTabCount()
     {
-        return EDITORS.size() + 1;
+        return TABS.size() + 1;
     }
 
     @Override
@@ -555,19 +667,24 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public IKey getTabLabel(int index)
     {
-        return index == 0 ? UIKeys.TEXTURES_TOOLTIP : IKey.raw(StringUtils.fileName(EDITORS.get(index - 1).getTexture().path));
+        return index == 0 ? UIKeys.TEXTURES_TOOLTIP : IKey.raw(StringUtils.fileName(TABS.get(index - 1).getLink().path));
     }
 
     @Override
     public IKey getTabTooltip(int index)
     {
-        return index == 0 ? null : IKey.raw(EDITORS.get(index - 1).getTexture().path);
+        return index == 0 ? null : IKey.raw(TABS.get(index - 1).getLink().path);
     }
 
     @Override
     public Icon getTabIcon(int index)
     {
-        return index == 0 ? Icons.FOLDER : Icons.MATERIAL;
+        if (index == 0)
+        {
+            return Icons.FOLDER;
+        }
+
+        return TABS.get(index - 1).isSkin() ? Icons.PLAYER : Icons.MATERIAL;
     }
 
     @Override
@@ -585,7 +702,7 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public boolean canCloseTab(int index)
     {
-        return index >= 1 && index <= EDITORS.size();
+        return index >= 1 && index <= TABS.size();
     }
 
     @Override
@@ -606,21 +723,19 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void closeTab(int index)
     {
-        if (index < 1 || index > EDITORS.size())
+        if (index < 1 || index > TABS.size())
         {
             return;
         }
 
-        UITextureEditor editor = EDITORS.remove(index - 1);
-
-        editor.removeFromParent();
-        editor.deleteTexture();
+        OpenTab tab = TABS.remove(index - 1);
+        tab.dispose();
 
         int target;
 
         if (this.currentTab == index)
         {
-            target = Math.min(index, EDITORS.size());
+            target = Math.min(index, TABS.size());
         }
         else if (this.currentTab > index)
         {
@@ -637,21 +752,18 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void closeOtherTabs(int index)
     {
-        if (index < 1 || index > EDITORS.size())
+        if (index < 1 || index > TABS.size())
         {
             return;
         }
 
-        UITextureEditor keep = EDITORS.get(index - 1);
+        OpenTab keep = TABS.get(index - 1);
 
-        for (int i = EDITORS.size() - 1; i >= 0; i--)
+        for (int i = TABS.size() - 1; i >= 0; i--)
         {
-            if (EDITORS.get(i) != keep)
+            if (TABS.get(i) != keep)
             {
-                UITextureEditor editor = EDITORS.remove(i);
-
-                editor.removeFromParent();
-                editor.deleteTexture();
+                TABS.remove(i).dispose();
             }
         }
 
@@ -661,17 +773,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void closeTabsLeft(int index)
     {
-        if (index < 2 || index > EDITORS.size())
+        if (index < 2 || index > TABS.size())
         {
             return;
         }
 
         for (int i = index - 2; i >= 0; i--)
         {
-            UITextureEditor editor = EDITORS.remove(i);
-
-            editor.removeFromParent();
-            editor.deleteTexture();
+            TABS.remove(i).dispose();
         }
 
         this.showTab(1);
@@ -680,17 +789,14 @@ public class UITexturePicker extends UIElement implements IImportPathProvider, I
     @Override
     public void closeTabsRight(int index)
     {
-        if (index < 1 || index >= EDITORS.size())
+        if (index < 1 || index >= TABS.size())
         {
             return;
         }
 
-        for (int i = EDITORS.size() - 1; i >= index; i--)
+        for (int i = TABS.size() - 1; i >= index; i--)
         {
-            UITextureEditor editor = EDITORS.remove(i);
-
-            editor.removeFromParent();
-            editor.deleteTexture();
+            TABS.remove(i).dispose();
         }
 
         this.showTab(index);

@@ -1310,6 +1310,7 @@ public class UITextureBrowser extends UIElement implements IFolderTreeHost
         if (texture)
         {
             menu.action(Icons.EDIT, UIKeys.GENERAL_EDIT, () -> this.openInEditor(link));
+            menu.action(Icons.PLAYER, UIKeys.TEXTURES_OPEN_AS_SKIN, () -> this.picker.openSkinEditor(link));
         }
 
         if (TexturePins.canPin(link))

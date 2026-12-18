@@ -422,13 +422,15 @@ public class UIModelTree extends UIList<ModelNode>
             this.renderTreeGuides(context, x, y, meta.depth, meta.lines, meta.last, iconX);
         }
 
+        float litAmount = Math.max(this.getRowHoverAmount(i, hover), this.getRowSelectedAmount(i, selected));
+
         this.renderArrow(context, node, x, y, lit);
-        context.batcher.icon(node.isCube() ? Icons.BLOCK : Icons.FOLDER, RowStyle.iconColor(lit), iconX, y + (h - 16) / 2);
+        context.batcher.icon(node.isCube() ? Icons.BLOCK : Icons.FOLDER, RowStyle.iconColor(litAmount), iconX, y + (h - 16) / 2);
 
         /* Flat search results say where a cube is; a row in the tree is under its group already. */
         String label = meta == null ? this.elementToString(context, i, node) : meta.label;
 
         label = font.limitToWidth(label, this.area.ex() - 4 - textX);
-        context.batcher.textShadow(label, textX, y + (h - font.getHeight()) / 2, RowStyle.textColor(lit));
+        context.batcher.textShadow(label, textX, y + (h - font.getHeight()) / 2, RowStyle.textColor(litAmount));
     }
 }

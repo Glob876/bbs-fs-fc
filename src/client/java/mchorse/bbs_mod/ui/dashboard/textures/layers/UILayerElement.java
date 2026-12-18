@@ -12,6 +12,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.RowStyle;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIUtils;
@@ -26,6 +27,8 @@ public class UILayerElement extends UIElement
     private UILayersPanel panel;
     public TextureLayer layer;
     public int index;
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.SmoothFloat activeAnimation = new UIAnimation.SmoothFloat();
 
     private UILabel name;
     private UIIcon visible;
@@ -256,7 +259,10 @@ public class UILayerElement extends UIElement
          * it, so it lays its own ground before wearing the marks every row wears. */
         context.batcher.box(this.area.x, this.area.y, this.area.ex(), this.area.ey(), Colors.A25);
 
-        RowStyle.row(context.batcher, this.area.x, this.area.y, this.area.w, this.area.h, 0, false, hover, active);
+        float hoverAmount = this.hoverAnimation.update(hover);
+        float activeAmount = this.activeAnimation.update(active);
+
+        RowStyle.row(context.batcher, this.area.x, this.area.y, this.area.w, this.area.h, 0, false, hoverAmount, activeAmount);
 
         super.render(context);
     }

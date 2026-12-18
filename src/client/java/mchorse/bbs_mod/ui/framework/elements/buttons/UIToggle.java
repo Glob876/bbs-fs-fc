@@ -5,6 +5,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.ITextColoring;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -27,6 +28,7 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
     private float visualProgress;
     private long animationStartNanos;
     private boolean animating;
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
 
     public UIToggle(IKey label, Consumer<UIToggle> callback)
     {
@@ -206,11 +208,12 @@ public class UIToggle extends UIClickable<UIToggle> implements ITextColoring
          * around. */
         int offTrackColor = BBSSettings.deepSurface();
         int onTrackColor = Colors.A100 | BBSSettings.primaryColor.get();
-        int trackFill = Colors.lerp(offTrackColor, onTrackColor, colorProgress);
+        int trackFill = UIAnimation.lerpColor(offTrackColor, onTrackColor, colorProgress);
 
         context.batcher.box(trackLeft, trackTop, trackRight, trackBottom, trackFill);
 
-        int knobColor = this.hover ? Colors.lerp(KNOB_COLOR, Colors.WHITE, 0.2F) : KNOB_COLOR;
+        float hoverAmount = this.hoverAnimation.update(this.hover && this.isEnabled());
+        int knobColor = UIAnimation.lerpColor(KNOB_COLOR, Colors.WHITE, 0.2F * hoverAmount);
 
         context.batcher.surfaceBox(knobLeft, knobTop, knobLeft + KNOB, knobTop + KNOB, knobColor, true, false);
 

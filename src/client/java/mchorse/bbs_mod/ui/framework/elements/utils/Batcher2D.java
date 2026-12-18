@@ -415,28 +415,46 @@ public class Batcher2D
      */
     public void highlight(Area area, Direction edge, int color)
     {
-        int bar = Colors.A100 | color;
-        int near = Colors.A75 | color;
-        int far = color;
-        int t = 2;
+        this.highlight(area.x, area.y, area.w, area.h, edge, color, 1F);
+    }
+
+    public void highlight(Area area, Direction edge, int color, float alpha)
+    {
+        this.highlight(area.x, area.y, area.w, area.h, edge, color, alpha);
+    }
+
+    public void highlight(float x, float y, float w, float h, Direction edge, int color, float alpha)
+    {
+        if (alpha <= 0F || w <= 0F || h <= 0F)
+        {
+            return;
+        }
+
+        int rgb = color & Colors.RGB;
+        int bar = Colors.setA(rgb, alpha);
+        int near = Colors.setA(rgb, 0.733F * alpha);
+        int far = rgb;
+        float t = 2F;
+        float ex = x + w;
+        float ey = y + h;
 
         switch (edge)
         {
             case TOP:
-                this.box(area.x, area.y, area.ex(), area.y + t, bar);
-                this.gradientVBox(area.x, area.y + t, area.ex(), area.ey(), near, far);
+                this.box(x, y, ex, y + t, bar);
+                this.gradientVBox(x, y + t, ex, ey, near, far);
                 break;
             case BOTTOM:
-                this.box(area.x, area.ey() - t, area.ex(), area.ey(), bar);
-                this.gradientVBox(area.x, area.y, area.ex(), area.ey() - t, far, near);
+                this.box(x, ey - t, ex, ey, bar);
+                this.gradientVBox(x, y, ex, ey - t, far, near);
                 break;
             case LEFT:
-                this.box(area.x, area.y, area.x + t, area.ey(), bar);
-                this.gradientHBox(area.x + t, area.y, area.ex(), area.ey(), near, far);
+                this.box(x, y, x + t, ey, bar);
+                this.gradientHBox(x + t, y, ex, ey, near, far);
                 break;
             case RIGHT:
-                this.box(area.ex() - t, area.y, area.ex(), area.ey(), bar);
-                this.gradientHBox(area.x, area.y, area.ex() - t, area.ey(), far, near);
+                this.box(ex - t, y, ex, ey, bar);
+                this.gradientHBox(x, y, ex - t, ey, far, near);
                 break;
         }
     }

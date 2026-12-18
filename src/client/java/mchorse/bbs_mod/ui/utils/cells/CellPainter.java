@@ -31,7 +31,7 @@ public class CellPainter
      */
     public static void marks(UIContext context, int x, int y, int w, int h, CellState state)
     {
-        RowStyle.cellWash(context.batcher, x, y, w, h, state.hover, state.isLit() || state.picked);
+        RowStyle.cellWash(context.batcher, x, y, w, h, state.hoverAmount, state.litAmount);
     }
 
     /** Over the picture of a cell being dragged, so the grid shows where it came from without shouting. */

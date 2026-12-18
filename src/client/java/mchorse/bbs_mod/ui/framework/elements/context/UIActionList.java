@@ -25,8 +25,10 @@ public class UIActionList extends UIList<ContextAction>
     public void renderListElement(UIContext context, ContextAction element, int i, int x, int y, boolean hover, boolean selected)
     {
         int h = this.scroll.scrollItemSize;
+        float hoverAmount = this.getRowHoverAmount(i, hover);
+        float selectedAmount = this.getRowSelectedAmount(i, selected);
 
-        element.render(context, context.batcher.getFont(), x, y, this.area.w, h, hover, selected);
+        element.render(context, context.batcher.getFont(), x, y, this.area.w, h, hoverAmount, selectedAmount);
     }
 
     /** What the filter matches against: the row reads as its label, not as an object. */

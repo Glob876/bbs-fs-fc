@@ -5,6 +5,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.RowStyle;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.framework.tooltips.ITooltip;
 import mchorse.bbs_mod.ui.framework.tooltips.LabelTooltip;
 import mchorse.bbs_mod.ui.utils.UI;
@@ -48,6 +49,13 @@ public abstract class UIIconStrip <T> extends UIClickable<T>
     /** Whether the cells share the whole width instead of keeping to {@link #CELL} — see {@link #stretch()}. */
     protected boolean stretch;
 
+    protected final UIAnimation.FloatStateMap<Integer> hoverAnimations = new UIAnimation.FloatStateMap<>();
+    protected final UIAnimation.FloatStateMap<Integer> activeAnimations = new UIAnimation.FloatStateMap<>();
+    private final UIAnimation.OvershootFloat slidingPos = new UIAnimation.OvershootFloat(220_000_000L, UIAnimation.TAB_BACK_OUT_ARGS);
+    private final UIAnimation.OvershootFloat slidingSize = new UIAnimation.OvershootFloat(220_000_000L, UIAnimation.TAB_BACK_OUT_ARGS);
+    private boolean slidingInitialized;
+    private int lastSlidingIndex = -1;
+
     public UIIconStrip(Consumer<T> callback)
     {
         super(callback);
@@ -76,6 +84,12 @@ public abstract class UIIconStrip <T> extends UIClickable<T>
 
     /** Whether the cell at this index wears the active mark. */
     protected abstract boolean isActive(int index);
+
+    /** Single-choice strips override this to slide the active highlight bar with overshoot. */
+    protected boolean usesSlidingHighlight()
+    {
+        return false;
+    }
 
     /**
      * Act on a click that landed on this cell. Returns whether anything changed — a no-op press
@@ -233,6 +247,61 @@ public abstract class UIIconStrip <T> extends UIClickable<T>
         Area.SHARED.set(x, this.area.y, this.cellX(count) - x, this.area.h);
         Area.SHARED.render(context.batcher, BBSSettings.deepSurface());
 
+        this.hoverAnimations.beginFrame();
+        this.activeAnimations.beginFrame();
+
+        boolean sliding = this.usesSlidingHighlight();
+        int activeIndex = -1;
+
+        if (sliding)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (this.isActive(i))
+                {
+                    activeIndex = i;
+                    break;
+                }
+            }
+
+            if (activeIndex >= 0)
+            {
+                float targetX = this.cellX(activeIndex) - x;
+                float targetW = this.cellX(activeIndex + 1) - this.cellX(activeIndex);
+
+                if (!this.slidingInitialized)
+                {
+                    this.slidingPos.snap(targetX);
+                    this.slidingSize.snap(targetW);
+                    this.slidingInitialized = true;
+                    this.lastSlidingIndex = activeIndex;
+                }
+                else if (this.lastSlidingIndex != activeIndex)
+                {
+                    this.slidingPos.setTarget(targetX);
+                    this.slidingSize.setTarget(targetW);
+                    this.lastSlidingIndex = activeIndex;
+                }
+                else if (!this.slidingPos.isAnimating()
+                    && (Math.abs(this.slidingPos.getTarget() - targetX) > 0.5F
+                        || Math.abs(this.slidingSize.getTarget() - targetW) > 0.5F))
+                {
+                    this.slidingPos.snap(targetX);
+                    this.slidingSize.snap(targetW);
+                }
+
+                float drawX = x + this.slidingPos.sample();
+                float drawW = Math.max(1F, this.slidingSize.sample());
+
+                context.batcher.highlight(drawX, this.area.y, drawW, this.area.h, Direction.BOTTOM, BBSSettings.primaryColor.get(), 1F);
+            }
+            else
+            {
+                this.slidingInitialized = false;
+                this.lastSlidingIndex = -1;
+            }
+        }
+
         for (int i = 0; i < count; i++)
         {
             int x1 = this.cellX(i);
@@ -240,19 +309,23 @@ public abstract class UIIconStrip <T> extends UIClickable<T>
             boolean active = this.isActive(i);
             boolean cellHover = i == hovered;
 
-            if (active)
+            float hoverAmount = this.hoverAnimations.update(i, cellHover);
+            float activeAmount = this.activeAnimations.update(i, active);
+
+            if (hoverAmount > 0F)
             {
-                Area.SHARED.set(x1, this.area.y, x2 - x1, this.area.h);
-                context.batcher.highlight(Area.SHARED, Direction.BOTTOM);
+                RowStyle.hover(context.batcher, x1, this.area.y, x2 - x1, this.area.h, 0, hoverAmount * (1F - activeAmount));
             }
-            else if (cellHover)
+
+            if (!sliding && activeAmount > 0F)
             {
-                RowStyle.hover(context.batcher, x1, this.area.y, x2 - x1, this.area.h, 0);
+                context.batcher.highlight(x1, this.area.y, x2 - x1, this.area.h, Direction.BOTTOM, BBSSettings.primaryColor.get(), activeAmount);
             }
 
             /* The mark under a cell says which one is active; the icon's own brightness says it
              * again, so a strip is read by its icons rather than by hunting for the marked cell. */
-            int color = active ? Colors.WHITE : (cellHover ? Colors.LIGHTEST_GRAY : INACTIVE);
+            int baseColor = UIAnimation.lerpColor(INACTIVE, Colors.LIGHTEST_GRAY, hoverAmount);
+            int color = UIAnimation.lerpColor(baseColor, Colors.WHITE, activeAmount);
 
             context.batcher.icon(this.items.get(i).icon, color, (x1 + x2) / 2, this.area.my(), 0.5F, 0.5F);
         }

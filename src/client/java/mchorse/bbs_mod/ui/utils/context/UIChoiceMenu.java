@@ -2,6 +2,8 @@ package mchorse.bbs_mod.ui.utils.context;
 
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.UIElement;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleContextMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -108,9 +110,46 @@ public class UIChoiceMenu <T>
     /** Shows the list as the context menu, for callers with nothing else to add to it. */
     public void open(UIContext context, Consumer<T> pick)
     {
-        if (context != null)
+        this.open(context, null, pick, null);
+    }
+
+    /** Shows the list anchored to {@code anchor} as a dropdown menu. */
+    public void open(UIContext context, UIElement anchor, Consumer<T> pick)
+    {
+        this.open(context, anchor, pick, null);
+    }
+
+    /** Shows the list anchored to {@code anchor}, notifying {@code onClose} when dismissed. */
+    public void open(UIContext context, UIElement anchor, Consumer<T> pick, Runnable onClose)
+    {
+        if (context == null)
         {
-            context.replaceContextMenu((menu) -> this.build(menu, pick));
+            return;
+        }
+
+        ContextMenuManager manager = new ContextMenuManager();
+
+        this.build(manager, pick);
+
+        if (onClose != null)
+        {
+            manager.onClose((event) -> onClose.run());
+        }
+
+        UISimpleContextMenu menu = manager.create();
+
+        if (menu != null)
+        {
+            if (anchor != null)
+            {
+                menu.anchorTo(anchor);
+            }
+
+            context.replaceContextMenu(menu);
+        }
+        else if (onClose != null)
+        {
+            onClose.run();
         }
     }
 

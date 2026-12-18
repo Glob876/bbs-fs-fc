@@ -55,6 +55,12 @@ public class UIIcons extends UIIconStrip<UIIcons>
     }
 
     @Override
+    protected boolean usesSlidingHighlight()
+    {
+        return true;
+    }
+
+    @Override
     protected boolean pick(int index)
     {
         if (index == this.value)

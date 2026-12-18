@@ -10,6 +10,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIDropdownButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIconToggles;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.onboarding.Onboarding;
@@ -219,22 +220,24 @@ public class UISettingsLayout
         @Override
         public List<UIElement> create(UIElement ui)
         {
-            UIButton button = new UIButton(this.currentLabel(), (b) ->
+            UIDropdownButton button = new UIDropdownButton(this.currentLabel(), null);
+            button.callback = (b) ->
             {
-                UIChoiceMenu.of(this.options())
+                UIChoiceMenu<T> menu = UIChoiceMenu.of(this.options())
                     .current(this.currentOption())
-                    .label(this::optionLabel)
-                    .open(ui.getContext(), (picked) ->
-                    {
-                        this.onPick(picked);
-                        b.label = this.currentLabel();
+                    .label(this::optionLabel);
 
-                        if (ui instanceof UISettingsOverlayPanel panel)
-                        {
-                            panel.refresh();
-                        }
-                    });
-            });
+                button.openChoiceMenu(ui.getContext(), menu, (picked) ->
+                {
+                    this.onPick(picked);
+                    button.label = this.currentLabel();
+
+                    if (ui instanceof UISettingsOverlayPanel panel)
+                    {
+                        panel.refresh();
+                    }
+                });
+            };
 
             return Collections.singletonList(UIValueFactory.column(button, this.value));
         }

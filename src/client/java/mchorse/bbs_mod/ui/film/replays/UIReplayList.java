@@ -1870,10 +1870,12 @@ public class UIReplayList extends UIList<ReplayListEntry>
             int iconX = x + this.rowContentX(element) + ARROW_SLOT;
             int textX = x + iconRowTextX(this.rowContentX(element));
 
+            float litAmount = Math.max(this.getRowHoverAmount(i, hover), this.getRowSelectedAmount(i, selected));
+
             this.renderTreeGuides(context, x, y, element.depth, element.lines, element.last, iconX);
             this.renderArrow(context, element, x, y, hover || selected);
-            context.batcher.icon(Icons.FOLDER, RowStyle.iconColor(hover || selected), iconX, y + (rowHeight - 16) / 2);
-            context.batcher.textShadow(this.elementToString(context, i, element), textX, textY, RowStyle.textColor(hover || selected));
+            context.batcher.icon(Icons.FOLDER, RowStyle.iconColor(litAmount), iconX, y + (rowHeight - 16) / 2);
+            context.batcher.textShadow(this.elementToString(context, i, element), textX, textY, RowStyle.textColor(litAmount));
 
             /* How much is in there, which a closed folder cannot say any other way. */
             String count = String.valueOf(element.count);
@@ -1893,7 +1895,9 @@ public class UIReplayList extends UIList<ReplayListEntry>
         }
         else
         {
-            context.batcher.textShadow(this.elementToString(context, i, element), x + this.rowContentX(element), textY, RowStyle.textColor(hover || selected, Colors.GRAY));
+            float litAmount = Math.max(this.getRowHoverAmount(i, hover), this.getRowSelectedAmount(i, selected));
+
+            context.batcher.textShadow(this.elementToString(context, i, element), x + this.rowContentX(element), textY, RowStyle.textColor(litAmount, Colors.GRAY));
         }
 
         Form form = replay.form.get();

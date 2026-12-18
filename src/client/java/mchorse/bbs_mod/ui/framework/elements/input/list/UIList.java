@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.input.items.UIItems;
 import mchorse.bbs_mod.ui.framework.elements.utils.RowStyle;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.keys.KeyAction;
 import mchorse.bbs_mod.ui.utils.renderers.EmptyStateRenderer;
@@ -111,6 +112,13 @@ public abstract class UIList <T> extends UIItems<T>
 
     /** The height this list was built with, which {@link #rowScale} multiplies; 0 until first drawn. */
     private int baseRowHeight;
+
+    private final UIAnimation.FloatStateMap<Integer> rowHoverAnimations = new UIAnimation.FloatStateMap<>();
+    private final UIAnimation.FloatStateMap<Integer> rowSelectAnimations = new UIAnimation.FloatStateMap<>();
+    private final java.util.HashSet<Integer> renderedRowIndices = new java.util.HashSet<>();
+    private int activeRowIndex = -1;
+    private float activeRowHoverAmount;
+    private float activeRowSelectedAmount;
 
     /**
      * How tall a row is <em>right now</em>. Rows are resizable (Alt+wheel), so the height a list
@@ -1175,6 +1183,10 @@ public abstract class UIList <T> extends UIItems<T>
 
     public void renderList(UIContext context)
     {
+        this.rowHoverAnimations.beginFrame();
+        this.rowSelectAnimations.beginFrame();
+        this.renderedRowIndices.clear();
+
         int i = 0;
 
         if (this.isFiltering())
@@ -1201,6 +1213,10 @@ public abstract class UIList <T> extends UIItems<T>
                 }
             }
         }
+
+        this.rowHoverAnimations.fadeOutMissing(this.renderedRowIndices::contains);
+        this.rowSelectAnimations.fadeOutMissing(this.renderedRowIndices::contains);
+        this.activeRowIndex = -1;
     }
 
     public int renderElement(UIContext context, T element, int i, int index, boolean postDraw)
@@ -1235,14 +1251,43 @@ public abstract class UIList <T> extends UIItems<T>
 
         if (postDraw)
         {
+            this.activeRowIndex = index;
+            this.activeRowHoverAmount = this.rowHoverAnimations.get(index);
+            this.activeRowSelectedAmount = this.rowSelectAnimations.get(index);
             this.renderPostListElement(context, element, index, x, y, hover, selected);
+            this.activeRowIndex = -1;
         }
         else
         {
+            this.renderedRowIndices.add(index);
+            this.activeRowIndex = index;
+            this.activeRowHoverAmount = this.rowHoverAnimations.update(index, hover);
+            this.activeRowSelectedAmount = this.rowSelectAnimations.update(index, selected);
             this.renderListElement(context, element, index, x, y, hover, selected);
+            this.activeRowIndex = -1;
         }
 
         return i + 1;
+    }
+
+    protected float getRowHoverAmount(int index, boolean hover)
+    {
+        if (this.activeRowIndex == index)
+        {
+            return this.activeRowHoverAmount;
+        }
+
+        return hover ? 1F : 0F;
+    }
+
+    protected float getRowSelectedAmount(int index, boolean selected)
+    {
+        if (this.activeRowIndex == index)
+        {
+            return this.activeRowSelectedAmount;
+        }
+
+        return selected ? 1F : 0F;
     }
 
     /**
@@ -1257,8 +1302,10 @@ public abstract class UIList <T> extends UIItems<T>
     public void renderListElement(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
         int h = this.scroll.scrollItemSize;
+        float hoverAmount = this.getRowHoverAmount(i, hover);
+        float selectedAmount = this.getRowSelectedAmount(i, selected);
 
-        RowStyle.row(context.batcher, x, y, this.area.w, h, this.rowColor(element), this.isHeader(element), hover, selected);
+        RowStyle.row(context.batcher, x, y, this.area.w, h, this.rowColor(element), this.isHeader(element), hoverAmount, selectedAmount);
 
         /* Where a drop would land inside this row, said the way the caret says "between" */
         if (this.drag.isTarget(element))
@@ -1275,9 +1322,10 @@ public abstract class UIList <T> extends UIItems<T>
     protected void renderElementPart(UIContext context, T element, int i, int x, int y, boolean hover, boolean selected)
     {
         int textX = x + this.rowContentX(element) + (this.branch(element) != null ? ARROW_SLOT : 0);
+        float litAmount = Math.max(this.getRowHoverAmount(i, hover), this.getRowSelectedAmount(i, selected));
 
         this.renderArrow(context, element, x, y, hover || selected);
-        context.batcher.textShadow(this.elementToString(context, i, element), textX, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, RowStyle.textColor(hover || selected));
+        context.batcher.textShadow(this.elementToString(context, i, element), textX, y + (this.scroll.scrollItemSize - context.batcher.getFont().getHeight()) / 2, RowStyle.textColor(litAmount));
     }
 
     /**

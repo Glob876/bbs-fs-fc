@@ -12,6 +12,7 @@ import mchorse.bbs_mod.settings.values.numeric.ValueFloat;
 import mchorse.bbs_mod.settings.values.numeric.ValueInt;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.MathUtils;
@@ -42,6 +43,9 @@ public class UITrackpad extends UINumericInput<UITrackpad>
 
     private Area plusOne = new Area();
     private Area minusOne = new Area();
+    private final UIAnimation.SmoothFloat incrementsVisibility = new UIAnimation.SmoothFloat();
+    private final UIAnimation.SmoothFloat plusHoverAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.SmoothFloat minusHoverAnimation = new UIAnimation.SmoothFloat();
 
     public UITrackpad()
     {
@@ -408,13 +412,23 @@ public class UITrackpad extends UINumericInput<UITrackpad>
 
             context.batcher.text(label, lx, ly, this.textbox.getColor());
 
-            if (BBSSettings.enableTrackpadIncrements.get() || this.area.isInside(context))
-            {
-                this.plusOne.render(context.batcher, plus ? 0x22ffffff : 0x0affffff, padding);
-                this.minusOne.render(context.batcher, minus ? 0x22ffffff : 0x0affffff, padding);
+            boolean showIncrements = BBSSettings.enableTrackpadIncrements.get() || this.area.isInside(context);
+            float incAlpha = this.incrementsVisibility.update(showIncrements);
+            float plusAmount = this.plusHoverAnimation.update(showIncrements && plus);
+            float minusAmount = this.minusHoverAnimation.update(showIncrements && minus);
 
-                context.batcher.icon(Icons.MOVE_LEFT, minus ? Colors.WHITE : Colors.setA(Colors.WHITE, 0.5F), x + (this.plusOne.w - Icons.MOVE_LEFT.w) / 2, y + (h - 16) / 2);
-                context.batcher.icon(Icons.MOVE_RIGHT, plus ? Colors.WHITE : Colors.setA(Colors.WHITE, 0.5F), x + w - this.minusOne.w + (this.minusOne.w - Icons.MOVE_RIGHT.w) / 2, y + (h - 16) / 2);
+            if (incAlpha > 0F)
+            {
+                int plusBg = Colors.setA(Colors.WHITE, (0x0A + (0x22 - 0x0A) * plusAmount) / 255F * incAlpha);
+                int minusBg = Colors.setA(Colors.WHITE, (0x0A + (0x22 - 0x0A) * minusAmount) / 255F * incAlpha);
+                int leftIconColor = Colors.setA(Colors.WHITE, (0.5F + 0.5F * minusAmount) * incAlpha);
+                int rightIconColor = Colors.setA(Colors.WHITE, (0.5F + 0.5F * plusAmount) * incAlpha);
+
+                this.plusOne.render(context.batcher, plusBg, padding);
+                this.minusOne.render(context.batcher, minusBg, padding);
+
+                context.batcher.icon(Icons.MOVE_LEFT, leftIconColor, x + (this.plusOne.w - Icons.MOVE_LEFT.w) / 2, y + (h - 16) / 2);
+                context.batcher.icon(Icons.MOVE_RIGHT, rightIconColor, x + w - this.minusOne.w + (this.minusOne.w - Icons.MOVE_RIGHT.w) / 2, y + (h - 16) / 2);
             }
         }
 

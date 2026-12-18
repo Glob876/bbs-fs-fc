@@ -20,9 +20,17 @@ public class CellState
     /** The cell a drag would drop into (a folder). */
     public boolean dropTarget;
 
+    /** Smoothly animated hover intensity in [0, 1]. */
+    public float hoverAmount;
+
+    /** Smoothly animated lit/selected intensity in [0, 1]. */
+    public float litAmount;
+
     public CellState reset()
     {
         this.hover = this.selected = this.picked = this.dragged = this.dropTarget = false;
+        this.hoverAmount = 0F;
+        this.litAmount = 0F;
 
         return this;
     }

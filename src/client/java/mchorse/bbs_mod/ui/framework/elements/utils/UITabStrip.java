@@ -42,6 +42,12 @@ public class UITabStrip extends UIScrollView
     private IntConsumer onClose;
     private BiConsumer<Integer, Integer> onReorder;
 
+    private final UIAnimation.OvershootFloat activePos = new UIAnimation.OvershootFloat(240_000_000L, UIAnimation.TAB_BACK_OUT_ARGS);
+    private final UIAnimation.OvershootFloat activeSize = new UIAnimation.OvershootFloat(240_000_000L, UIAnimation.TAB_BACK_OUT_ARGS);
+    private boolean activeHighlightInitialized;
+    private int lastActiveIndex = -1;
+    private ScrollDirection lastScrollDirection;
+
     public UITabStrip(ScrollDirection direction)
     {
         super(direction);
@@ -324,18 +330,57 @@ public class UITabStrip extends UIScrollView
     @Override
     protected void preRender(UIContext context)
     {
-        UIElement tab = this.getTab(this.active.getAsInt());
+        int activeIndex = this.active.getAsInt();
+        UIElement tab = this.getTab(activeIndex);
 
-        if (tab != null)
+        if (tab != null && tab.area.w > 0 && tab.area.h > 0)
         {
+            boolean vertical = this.scroll.direction == ScrollDirection.VERTICAL;
+            float targetPos = vertical ? (tab.area.y - this.area.y) : (tab.area.x - this.area.x);
+            float targetSize = vertical ? tab.area.h : tab.area.w;
+
+            if (!this.activeHighlightInitialized || this.lastScrollDirection != this.scroll.direction)
+            {
+                this.activePos.snap(targetPos);
+                this.activeSize.snap(targetSize);
+                this.activeHighlightInitialized = true;
+                this.lastScrollDirection = this.scroll.direction;
+                this.lastActiveIndex = activeIndex;
+            }
+            else if (this.lastActiveIndex != activeIndex)
+            {
+                this.activePos.setTarget(targetPos);
+                this.activeSize.setTarget(targetSize);
+                this.lastActiveIndex = activeIndex;
+            }
+            else if (!this.activePos.isAnimating()
+                && (Math.abs(this.activePos.getTarget() - targetPos) > 0.5F
+                    || Math.abs(this.activeSize.getTarget() - targetSize) > 0.5F))
+            {
+                this.activePos.snap(targetPos);
+                this.activeSize.snap(targetSize);
+            }
+
+            float pos = this.activePos.sample();
+            float size = Math.max(1F, this.activeSize.sample());
+            float x = vertical ? tab.area.x : (this.area.x + pos);
+            float y = vertical ? (this.area.y + pos) : tab.area.y;
+            float w = vertical ? tab.area.w : size;
+            float h = vertical ? size : tab.area.h;
+
             if (this.activeEdge != null)
             {
-                context.batcher.highlight(tab.area, this.activeEdge);
+                context.batcher.highlight(x, y, w, h, this.activeEdge, BBSSettings.primaryColor.get(), 1F);
             }
             else
             {
-                tab.area.render(context.batcher, this.activeColor.getAsInt());
+                context.batcher.box(x, y, x + w, y + h, this.activeColor.getAsInt());
             }
+        }
+        else
+        {
+            this.activeHighlightInitialized = false;
+            this.lastActiveIndex = -1;
         }
 
         super.preRender(context);

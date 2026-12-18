@@ -18,6 +18,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UICirculate;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIDropdownButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
 import mchorse.bbs_mod.ui.framework.elements.input.UIColor;
@@ -30,12 +31,12 @@ import mchorse.bbs_mod.utils.interps.Interpolation;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.overlays.UIKeyframeStyleOverlayPanel;
-import mchorse.bbs_mod.ui.framework.elements.overlay.UILabelOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
 import mchorse.bbs_mod.ui.utils.Label;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.context.UIChoiceMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.ui.utils.values.UIValues;
 
@@ -139,14 +140,43 @@ public class UIValueMap
 
         register(ValueLanguage.class, (value, ui) ->
         {
-            UIButton button = new UIButton(UIKeys.LANGUAGE_PICK, (b) ->
-            {
-                List<Label<String>> labels = BBSModClient.getL10n().getSupportedLanguageLabels();
-                UILabelOverlayPanel<String> panel = new UILabelOverlayPanel<>(UIKeys.LANGUAGE_PICK_TITLE, labels, (str) -> value.set(str.value));
+            List<Label<String>> labels = BBSModClient.getL10n().getSupportedLanguageLabels();
+            IKey currentLabel = UIKeys.LANGUAGE_PICK;
 
-                panel.set(value.get());
-                UIOverlay.addOverlay(ui.getContext(), panel);
-            });
+            for (Label<String> label : labels)
+            {
+                if (label.value.equals(value.get()))
+                {
+                    currentLabel = label.title;
+                    break;
+                }
+            }
+
+            UIDropdownButton button = new UIDropdownButton(currentLabel, null);
+            button.callback = (b) ->
+            {
+                List<Label<String>> currentLabels = BBSModClient.getL10n().getSupportedLanguageLabels();
+                Label<String> active = null;
+
+                for (Label<String> label : currentLabels)
+                {
+                    if (label.value.equals(value.get()))
+                    {
+                        active = label;
+                        break;
+                    }
+                }
+
+                UIChoiceMenu<Label<String>> menu = UIChoiceMenu.of(currentLabels)
+                    .current(active)
+                    .label((label) -> label.title);
+
+                button.openChoiceMenu(ui.getContext(), menu, (picked) ->
+                {
+                    value.set(picked.value);
+                    button.label = picked.title;
+                });
+            };
 
             button.w(90);
 

@@ -52,7 +52,12 @@ public class ContextAction
 
     public void render(UIContext context, FontRenderer font, int x, int y, int w, int h, boolean hover, boolean selected)
     {
-        this.renderBackground(context, x, y, w, h, hover, selected);
+        this.render(context, font, x, y, w, h, hover ? 1F : 0F, selected ? 1F : 0F);
+    }
+
+    public void render(UIContext context, FontRenderer font, int x, int y, int w, int h, float hoverAmount, float selectedAmount)
+    {
+        this.renderBackground(context, x, y, w, h, hoverAmount, selectedAmount);
 
         context.batcher.icon(this.icon, x + 2, y + h / 2, 0, 0.5F);
         context.batcher.text(this.label.get(), x + 22, y + (h - font.getHeight()) / 2 + 1, Colors.WHITE, false);
@@ -60,9 +65,14 @@ public class ContextAction
 
     protected void renderBackground(UIContext context, int x, int y, int w, int h, boolean hover, boolean selected)
     {
-        if (hover)
+        this.renderBackground(context, x, y, w, h, hover ? 1F : 0F, selected ? 1F : 0F);
+    }
+
+    protected void renderBackground(UIContext context, int x, int y, int w, int h, float hoverAmount, float selectedAmount)
+    {
+        if (hoverAmount > 0F)
         {
-            RowStyle.hover(context.batcher, x, y, w, h, 0);
+            RowStyle.hover(context.batcher, x, y, w, h, 0, hoverAmount);
         }
     }
 }

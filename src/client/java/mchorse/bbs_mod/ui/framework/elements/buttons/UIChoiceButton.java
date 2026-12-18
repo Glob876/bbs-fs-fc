@@ -1,10 +1,17 @@
 package mchorse.bbs_mod.ui.framework.elements.buttons;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.context.UIChoiceMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.math.RotationAxis;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -32,6 +39,11 @@ public class UIChoiceButton <T> extends UIButton
 
     private T value;
     private Consumer<T> callback;
+    private boolean opened;
+
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.SmoothFloat openTintAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.OvershootFloat chevronAnimation = new UIAnimation.OvershootFloat(UIAnimation.DROPDOWN_OPEN_DURATION_NANOS, UIAnimation.DROPDOWN_BACK_OUT_ARGS);
 
     public UIChoiceButton(Iterable<T> options, Function<T, Icon> icon, Function<T, IKey> label)
     {
@@ -86,7 +98,13 @@ public class UIChoiceButton <T> extends UIButton
 
     public void open()
     {
-        this.menu.current(this.value).open(this.getContext(), this::pick);
+        this.opened = true;
+        this.chevronAnimation.setTarget(1F);
+        this.menu.current(this.value).open(this.getContext(), this, this::pick, () ->
+        {
+            this.opened = false;
+            this.chevronAnimation.setTarget(0F);
+        });
     }
 
     private void pick(T value)
@@ -102,11 +120,75 @@ public class UIChoiceButton <T> extends UIButton
     @Override
     protected void renderSkin(UIContext context)
     {
-        super.renderSkin(context);
+        float hoverAmount = this.hoverAnimation.update(this.hover && this.isEnabled());
+        float openAmount = this.openTintAnimation.update(this.opened);
+        float chevronProgress = this.chevronAnimation.sample();
+        Icon currentIcon = this.value != null ? this.icon.apply(this.value) : null;
 
-        if (this.value != null)
+        renderDropdownTrigger(context, this.area, this.label, currentIcon, hoverAmount, openAmount, chevronProgress, this.textColor, this.textShadow);
+        this.renderLockedArea(context);
+    }
+
+    /**
+     * Shared dropdown trigger visual used across {@link UIChoiceButton}, {@link UICirculate}
+     * and {@link UIDropdownButton}: recessed input surface, smooth hover/open border,
+     * optional left icon, and rotating {@link Icons#MOVE_DOWN} chevron.
+     */
+    public static void renderDropdownTrigger(
+        UIContext context,
+        Area area,
+        IKey labelKey,
+        Icon icon,
+        float hoverAmount,
+        float openAmount,
+        float chevronProgress,
+        int textColor,
+        boolean textShadow
+    )
+    {
+        int surface = BBSSettings.inputSurface();
+        int hoverSurface = UIAnimation.lerpColor(surface, Colors.WHITE, 0.07F);
+        int fill = UIAnimation.lerpColor(surface, hoverSurface, Math.max(hoverAmount * 0.85F, openAmount));
+        int accent = BBSSettings.primaryColor.get() & Colors.RGB;
+        int restBorder = Colors.setA(Colors.WHITE, 0.1F);
+        int hoverBorder = Colors.setA(accent, 0.45F);
+        int openBorder = Colors.setA(accent, 0.85F);
+        int border = UIAnimation.lerpColor(UIAnimation.lerpColor(restBorder, hoverBorder, hoverAmount), openBorder, openAmount);
+
+        context.batcher.box(area.x, area.y, area.ex(), area.ey(), fill);
+        context.batcher.outline(area.x, area.y, area.ex(), area.ey(), border);
+
+        if (openAmount > 0.01F)
         {
-            context.batcher.icon(this.icon.apply(this.value), Colors.WHITE, this.area.x + 4, this.area.my(), 0F, 0.5F);
+            context.batcher.box(area.x, area.ey() - 1, area.ex(), area.ey(), Colors.setA(accent, openAmount));
         }
+
+        int textX = area.x + 5;
+        int chevronZone = 16;
+
+        if (icon != null && icon != Icons.NONE)
+        {
+            context.batcher.icon(icon, Colors.WHITE, area.x + 3, area.my(), 0F, 0.5F);
+            textX = area.x + 21;
+        }
+
+        FontRenderer font = context.batcher.getFont();
+        String rawLabel = labelKey == null ? "" : labelKey.get();
+        int maxTextWidth = Math.max(0, area.w - (textX - area.x) - chevronZone);
+        String label = font.limitToWidth(rawLabel, maxTextWidth);
+        int litTextColor = UIAnimation.lerpColor(Colors.mulA(textColor, 0.9F), textColor, Math.max(hoverAmount, openAmount));
+
+        context.batcher.text(label, textX, area.my(font.getHeight()), litTextColor, textShadow);
+
+        float chevronX = area.ex() - 9F;
+        float chevronY = area.my();
+        int chevronColor = UIAnimation.lerpColor(Colors.setA(Colors.WHITE, 0.65F), Colors.WHITE, Math.max(hoverAmount, openAmount));
+        MatrixStack matrices = context.batcher.getContext().getMatrices();
+
+        matrices.push();
+        matrices.translate(chevronX, chevronY, 0F);
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(chevronProgress * 180F), 0F, 0F, 0F);
+        context.batcher.icon(Icons.MOVE_DOWN, chevronColor, 0, 0, 0.5F, 0.5F);
+        matrices.pop();
     }
 }

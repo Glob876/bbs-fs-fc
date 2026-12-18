@@ -4,6 +4,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.list.UIList;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
+import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.context.ContextAction;
 import mchorse.bbs_mod.ui.utils.context.MenuIcon;
 import mchorse.bbs_mod.ui.utils.context.MenuVerb;
@@ -112,7 +113,40 @@ public class UISimpleContextMenu extends UIContextMenu
 
         this.actions.y(top).h(1F, -top);
 
-        this.set(context.mouseX(), context.mouseY(), w, 0).h(this.actions.scroll.scrollSize + top).maxH(context.menu.height - 10).bounds(context.menu.overlay, 5);
+        int desiredHeight = this.actions.scroll.scrollSize + top;
+        int maxHeight = context.menu.height - 10;
+        Area anchorBounds = this.getAnchorScreenBounds();
+
+        if (anchorBounds != null)
+        {
+            w = Math.max(w, anchorBounds.w);
+
+            int spaceBelow = context.menu.height - anchorBounds.ey() - 6;
+            int spaceAbove = anchorBounds.y - 6;
+            int height = Math.min(desiredHeight, maxHeight);
+            int targetX = anchorBounds.x;
+            int targetY;
+
+            if (height <= spaceBelow || spaceBelow >= spaceAbove)
+            {
+                this.openUpward = false;
+                height = Math.min(height, Math.max(20, spaceBelow));
+                targetY = anchorBounds.ey() + 1;
+            }
+            else
+            {
+                this.openUpward = true;
+                height = Math.min(height, Math.max(20, spaceAbove));
+                targetY = anchorBounds.y - height - 1;
+            }
+
+            this.set(targetX, targetY, w, height).bounds(context.menu.overlay, 5);
+        }
+        else
+        {
+            this.openUpward = false;
+            this.set(context.mouseX(), context.mouseY(), w, 0).h(desiredHeight).maxH(maxHeight).bounds(context.menu.overlay, 5);
+        }
     }
 
     @Override

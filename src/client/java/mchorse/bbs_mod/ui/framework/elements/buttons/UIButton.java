@@ -5,6 +5,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.ITextColoring;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.utils.colors.Colors;
 
@@ -21,6 +22,8 @@ public class UIButton extends UIClickable<UIButton> implements ITextColoring
     public int customColor;
     public int customHighlightColor;
     public boolean background = true;
+
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
 
     public UIButton(IKey label, Consumer<UIButton> callback)
     {
@@ -79,24 +82,23 @@ public class UIButton extends UIClickable<UIButton> implements ITextColoring
     @Override
     protected void renderSkin(UIContext context)
     {
-        int color = (this.custom ? this.customColor : BBSSettings.primaryColor.get() | Colors.A100);
-
-        if (this.hover)
-        {
-            color = this.custom ? this.customHighlightColor : Colors.mulRGB(color, 0.85F);
-        }
+        float hoverAmount = this.hoverAnimation.update(this.hover && this.isEnabled());
+        int baseColor = (this.custom ? this.customColor : BBSSettings.primaryColor.get()) | Colors.A100;
+        int hoverColor = (this.custom ? this.customHighlightColor : UIAnimation.mulRGB(baseColor, 0.85F)) | Colors.A100;
+        int color = UIAnimation.lerpColor(baseColor, hoverColor, hoverAmount);
 
         if (this.background)
         {
-            context.batcher.surfaceBox(this.area.x, this.area.y, this.area.ex(), this.area.ey(), color | Colors.A100, true, false);
+            context.batcher.surfaceBox(this.area.x, this.area.y, this.area.ex(), this.area.ey(), color, true, false);
         }
 
         FontRenderer font = context.batcher.getFont();
         String label = font.limitToWidth(this.label.get(), this.area.w - 4);
         int x = this.area.mx(font.getWidth(label));
         int y = this.area.my(font.getHeight());
+        int textColor = UIAnimation.lerpColor(this.textColor, UIAnimation.mulRGB(this.textColor, 0.9F), hoverAmount);
 
-        context.batcher.text(label, x, y, Colors.mulRGB(this.textColor, this.hover ? 0.9F : 1F), this.textShadow);
+        context.batcher.text(label, x, y, textColor, this.textShadow);
 
         this.renderLockedArea(context);
     }

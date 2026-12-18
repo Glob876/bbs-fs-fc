@@ -6,6 +6,7 @@ import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIClickable;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.RowStyle;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.colors.Colors;
@@ -28,6 +29,7 @@ public class UILandingRow extends UIClickable<UILandingRow>
 
     /** Wears the bar a colored context action wears — for the one entry that makes something new. */
     private boolean accent;
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
 
     public UILandingRow(Icon icon, IKey label, Consumer<UILandingRow> callback)
     {
@@ -58,10 +60,11 @@ public class UILandingRow extends UIClickable<UILandingRow>
         Area area = this.area;
         FontRenderer font = context.batcher.getFont();
         boolean lit = this.hover && this.isEnabled();
+        float litAmount = this.hoverAnimation.update(lit);
 
-        if (lit)
+        if (litAmount > 0F)
         {
-            RowStyle.hover(context.batcher, area.x, area.y, area.w, area.h, 0);
+            RowStyle.hover(context.batcher, area.x, area.y, area.w, area.h, 0, litAmount);
         }
 
         /* Over the hover, not under it: the tag is short and bright, and it says what this entry
@@ -73,7 +76,7 @@ public class UILandingRow extends UIClickable<UILandingRow>
 
         String text = font.limitToWidth(this.label.get(), area.w - TEXT_X - 2);
 
-        context.batcher.icon(this.icon, RowStyle.iconColor(lit), area.x + ICON_X, area.my(), 0F, 0.5F);
-        context.batcher.text(text, area.x + TEXT_X, area.y + (area.h - font.getHeight()) / 2 + 1, RowStyle.textColor(lit), false);
+        context.batcher.icon(this.icon, RowStyle.iconColor(litAmount), area.x + ICON_X, area.my(), 0F, 0.5F);
+        context.batcher.text(text, area.x + TEXT_X, area.y + (area.h - font.getHeight()) / 2 + 1, RowStyle.textColor(litAmount), false);
     }
 }

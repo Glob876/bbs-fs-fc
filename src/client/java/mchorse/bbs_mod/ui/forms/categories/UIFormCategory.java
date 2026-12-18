@@ -32,6 +32,7 @@ import mchorse.bbs_mod.ui.framework.elements.overlay.UIPromptOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.RowStyle;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.model_editor.UIModelEditorPanel;
 import mchorse.bbs_mod.ui.morphing.UIMorphingPanel;
 import mchorse.bbs_mod.ui.utils.Area;
@@ -84,6 +85,7 @@ public class UIFormCategory extends UIItemGrid<Form>
 
     /* The header under the cursor, refreshed every frame along with the cells */
     private boolean hoverHeader;
+    private final UIAnimation.SmoothFloat headerHoverAnimation = new UIAnimation.SmoothFloat();
 
     /* The slice of the scroll view the cells must fall into to be worth painting */
     private final Area window = new Area();
@@ -727,17 +729,20 @@ public class UIFormCategory extends UIItemGrid<Form>
 
         /* A category holding the chosen form wears the pick itself: folded or scrolled away, the
          * form cannot say where it lives, and its category is the only thing left that can. */
-        RowStyle.row(batcher, x, y, this.area.w, FormGridLayout.HEADER, 0, false, this.hoverHeader, this.selected != null);
+        float hoverAmount = this.headerHoverAnimation.update(this.hoverHeader);
+        float pickedAmount = this.selected != null ? 1F : 0F;
 
-        boolean lit = this.hoverHeader || this.selected != null;
-        int textColor = dragged ? RowStyle.textColor(lit, Colors.GRAY) : RowStyle.textColor(lit);
+        RowStyle.row(batcher, x, y, this.area.w, FormGridLayout.HEADER, 0, false, hoverAmount, pickedAmount);
+
+        float litAmount = Math.max(hoverAmount, pickedAmount);
+        int textColor = dragged ? RowStyle.textColor(litAmount, Colors.GRAY) : RowStyle.textColor(litAmount);
         int my = y + FormGridLayout.HEADER / 2;
 
         int ix = x + UIList.ROW_PADDING;
         int textX = x + UIList.iconRowTextX(UIList.ROW_PADDING);
 
-        UISection.renderArrow(context, ix + UIList.ARROW_SLOT / 2F, my, expanded, RowStyle.iconColor(lit));
-        batcher.icon(this.category.icon, RowStyle.iconColor(lit), ix + UIList.ARROW_SLOT + UIList.ICON_SLOT / 2F, my, 0.5F, 0.5F);
+        UISection.renderArrow(context, ix + UIList.ARROW_SLOT / 2F, my, expanded, RowStyle.iconColor(litAmount));
+        batcher.icon(this.category.icon, RowStyle.iconColor(litAmount), ix + UIList.ARROW_SLOT + UIList.ICON_SLOT / 2F, my, 0.5F, 0.5F);
 
         String title = this.category.getProcessedTitle();
         String count = String.valueOf(this.category.getForms().size());

@@ -1,10 +1,13 @@
 package mchorse.bbs_mod.ui.framework.elements.buttons;
 
-import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
-import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleContextMenu;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.utils.UIConstants;
+import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
+import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.colors.Colors;
 
 import java.util.ArrayList;
@@ -23,6 +26,11 @@ public class UICirculate extends UIClickable<UICirculate>
     protected List<IKey> labels = new ArrayList<>();
     protected Set<Integer> disabled = new HashSet<>();
     protected int value = 0;
+
+    private boolean opened;
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.SmoothFloat openTintAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.OvershootFloat chevronAnimation = new UIAnimation.OvershootFloat(UIAnimation.DROPDOWN_OPEN_DURATION_NANOS, UIAnimation.DROPDOWN_BACK_OUT_ARGS);
 
     public UICirculate(Consumer<UICirculate> callback)
     {
@@ -104,17 +112,94 @@ public class UICirculate extends UIClickable<UICirculate>
     @Override
     protected boolean isAllowed(int mouseButton)
     {
-        return mouseButton == 0 || mouseButton == 1;
+        return mouseButton == 0;
+    }
+
+    @Override
+    public boolean subMouseClicked(UIContext context)
+    {
+        if (this.isAllowed(context.mouseButton) && this.area.isInside(context))
+        {
+            this.pressed = true;
+            UIUtils.playClick();
+            this.open(context);
+
+            return true;
+        }
+
+        return super.subMouseClicked(context);
+    }
+
+    public void open(UIContext context)
+    {
+        if (context == null || this.labels.isEmpty())
+        {
+            return;
+        }
+
+        this.opened = true;
+        this.chevronAnimation.setTarget(1F);
+
+        ContextMenuManager manager = new ContextMenuManager();
+        manager.autoKeys();
+        manager.onClose((event) ->
+        {
+            this.opened = false;
+            this.chevronAnimation.setTarget(0F);
+        });
+
+        for (int i = 0; i < this.labels.size(); i++)
+        {
+            int index = i;
+            IKey optionLabel = this.labels.get(i);
+
+            if (this.disabled.contains(i))
+            {
+                manager.action(Icons.NONE, optionLabel, Colors.GRAY & Colors.RGB, () -> {});
+            }
+            else if (i == this.value)
+            {
+                manager.action(Icons.NONE, optionLabel, true, () -> this.pick(index));
+            }
+            else
+            {
+                manager.action(Icons.NONE, optionLabel, () -> this.pick(index));
+            }
+        }
+
+        UISimpleContextMenu menu = manager.create();
+
+        if (menu != null)
+        {
+            menu.anchorTo(this);
+            context.replaceContextMenu(menu);
+        }
+        else
+        {
+            this.opened = false;
+            this.chevronAnimation.setTarget(0F);
+        }
+    }
+
+    private void pick(int index)
+    {
+        this.setValue(index);
+
+        if (this.callback != null)
+        {
+            this.callback.accept(this);
+        }
     }
 
     @Override
     protected void click(int mouseButton)
     {
-        int direction = mouseButton == 0 ? 1 : -1;
+        UIContext context = this.getContext();
 
-        this.setValue(this.value + direction, direction);
-
-        super.click(mouseButton);
+        if (context != null)
+        {
+            this.open(context);
+        }
     }
 
     @Override
@@ -126,21 +211,16 @@ public class UICirculate extends UIClickable<UICirculate>
     @Override
     protected void renderSkin(UIContext context)
     {
-        int color = Colors.A100 | (this.custom ? this.customColor : BBSSettings.primaryColor.get());
+        float hoverAmount = this.hoverAnimation.update(this.hover && this.isEnabled());
+        float openAmount = this.openTintAnimation.update(this.opened);
+        float chevronProgress = this.chevronAnimation.sample();
 
-        if (this.hover)
+        UIChoiceButton.renderDropdownTrigger(context, this.area, this.label, null, hoverAmount, openAmount, chevronProgress, Colors.WHITE, true);
+
+        if (this.custom)
         {
-            color = Colors.mulRGB(color, 0.85F);
+            context.batcher.box(this.area.x, this.area.y, this.area.x + 2, this.area.ey(), Colors.A100 | this.customColor);
         }
-
-        context.batcher.surfaceBox(this.area.x, this.area.y, this.area.ex(), this.area.ey(), color, true, false);
-
-        FontRenderer font = context.batcher.getFont();
-        String label = font.limitToWidth(this.label.get(), this.area.w - 4);
-        int x = this.area.mx(font.getWidth(label));
-        int y = this.area.my(font.getHeight());
-
-        context.batcher.textShadow(label, x, y, Colors.mulRGB(Colors.WHITE, this.hover ? 0.9F : 1F));
 
         this.renderLockedArea(context);
     }

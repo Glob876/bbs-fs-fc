@@ -3,6 +3,7 @@ package mchorse.bbs_mod.ui.framework.elements.input.items;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.tooltips.TooltipPlacement;
@@ -43,6 +44,9 @@ public abstract class UIItemGrid<T> extends UIItems<T>
 
     protected final GridLayout layout;
     protected final CellState state = new CellState();
+    private final UIAnimation.FloatStateMap<Integer> cellHoverAnimations = new UIAnimation.FloatStateMap<>();
+    private final UIAnimation.FloatStateMap<Integer> cellLitAnimations = new UIAnimation.FloatStateMap<>();
+    private final java.util.HashSet<Integer> renderedCellIndices = new java.util.HashSet<>();
 
     private int cellSize = 60;
     private boolean embedded;
@@ -421,6 +425,10 @@ public abstract class UIItemGrid<T> extends UIItems<T>
         int ox = this.originX();
         int oy = this.originY();
 
+        this.cellHoverAnimations.beginFrame();
+        this.cellLitAnimations.beginFrame();
+        this.renderedCellIndices.clear();
+
         for (int i = 0; i < visible.size(); i++)
         {
             int cx = ox + this.layout.getX(i);
@@ -443,8 +451,15 @@ public abstract class UIItemGrid<T> extends UIItems<T>
             this.state.dragged = this.drag.isDragging(item);
             this.state.dropTarget = this.drag.isTarget(item);
 
+            this.renderedCellIndices.add(i);
+            this.state.hoverAmount = this.cellHoverAnimations.update(i, this.state.hover);
+            this.state.litAmount = this.cellLitAnimations.update(i, this.state.isLit() || this.state.picked);
+
             this.renderCell(context, item, cx, cy, cellW, cellH, this.state);
         }
+
+        this.cellHoverAnimations.fadeOutMissing(this.renderedCellIndices::contains);
+        this.cellLitAnimations.fadeOutMissing(this.renderedCellIndices::contains);
     }
 
     /** The caret between cells where the drop lands. */

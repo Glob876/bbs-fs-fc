@@ -7,6 +7,7 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIClickable;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.RowStyle;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.framework.elements.utils.UITabStrip;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
@@ -34,6 +35,7 @@ public class UIDataTabElement extends UIClickable<UIDataTabElement>
     private final UITabStrip strip;
     private final IUITabs host;
     private final UIIcon close;
+    private final UIAnimation.SmoothFloat litAnimation = new UIAnimation.SmoothFloat();
 
     public UIDataTabElement(UITabStrip strip, IUITabs host, int h)
     {
@@ -105,13 +107,14 @@ public class UIDataTabElement extends UIClickable<UIDataTabElement>
         boolean showClose = this.host.canCloseTab(this.index) && (active || hover);
         this.close.setVisible(showClose);
 
+        float litAmount = this.litAnimation.update(active || hover);
         FontRenderer font = context.batcher.getFont();
-        int iconColor = RowStyle.iconColor(active || hover);
+        int iconColor = RowStyle.iconColor(litAmount);
         context.batcher.icon(this.icon, iconColor, this.area.x + ICON_X, this.area.my(), 0F, 0.5F);
 
         int right = showClose ? CLOSE_ZONE : TEXT_RIGHT_PADDING;
         String text = font.limitToWidth(this.label.get(), this.area.w - RIGHT_GAP - TEXT_X - right);
-        int textColor = RowStyle.textColor(active || hover);
+        int textColor = RowStyle.textColor(litAmount);
 
         context.batcher.text(text, this.area.x + TEXT_X, this.area.my() - font.getHeight() / 2, textColor);
     }

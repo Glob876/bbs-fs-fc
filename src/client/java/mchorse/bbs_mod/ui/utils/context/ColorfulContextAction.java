@@ -17,9 +17,9 @@ public class ColorfulContextAction extends ContextAction
     }
 
     @Override
-    protected void renderBackground(UIContext context, int x, int y, int w, int h, boolean hover, boolean selected)
+    protected void renderBackground(UIContext context, int x, int y, int w, int h, float hoverAmount, float selectedAmount)
     {
-        super.renderBackground(context, x, y, w, h, hover, selected);
+        super.renderBackground(context, x, y, w, h, hoverAmount, selectedAmount);
 
         context.batcher.box(x, y, x + 2, y + h, Colors.A100 | this.color);
         context.batcher.gradientHBox(x + 2, y, x + 24, y + h, Colors.A25 | this.color, this.color);

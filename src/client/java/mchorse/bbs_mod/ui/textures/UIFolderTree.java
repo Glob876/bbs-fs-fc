@@ -392,7 +392,7 @@ public class UIFolderTree extends UIList<UIFolderTree.Node>
 
         if (node.header())
         {
-            RowStyle.row(context.batcher, x, y, this.area.w, h, 0, false, hover, false);
+            RowStyle.row(context.batcher, x, y, this.area.w, h, 0, false, this.getRowHoverAmount(i, hover), 0F);
 
             this.renderHeader(context, node, x, y, hover);
         }
@@ -410,7 +410,7 @@ public class UIFolderTree extends UIList<UIFolderTree.Node>
             }
 
             /* Where the browser currently is, which is this tree's idea of the pick */
-            RowStyle.row(context.batcher, x, y, this.area.w, h, 0, false, hover, current);
+            RowStyle.row(context.batcher, x, y, this.area.w, h, 0, false, this.getRowHoverAmount(i, hover), current ? 1F : 0F);
 
             if (target)
             {
@@ -435,9 +435,9 @@ public class UIFolderTree extends UIList<UIFolderTree.Node>
         int h = this.rowHeight();
         int my = y + h / 2;
         boolean missing = node.pin() && this.isMissing(node);
-        boolean lit = hover || this.isCurrent(node);
-        int color = missing ? RowStyle.textColor(lit, Colors.GRAY) : RowStyle.textColor(lit);
-        int iconColor = missing ? color : RowStyle.iconColor(lit);
+        float litAmount = Math.max(this.getRowHoverAmount(i, hover), this.isCurrent(node) ? 1F : 0F);
+        int color = missing ? RowStyle.textColor(litAmount, Colors.GRAY) : RowStyle.textColor(litAmount);
+        int iconColor = missing ? color : RowStyle.iconColor(litAmount);
 
         /* A folder of the mod's own can't be changed, and its name says so by going faint -
          * the same fade the grid gives such a cell's name. What a pin is, its title says. */
@@ -448,7 +448,7 @@ public class UIFolderTree extends UIList<UIFolderTree.Node>
         int iconX = ix + ARROW_SLOT;
         int textX = iconRowTextX(ix);
 
-        this.renderArrow(context, node, x, y, lit);
+        this.renderArrow(context, node, x, y, hover || this.isCurrent(node));
 
         if (node.folder())
         {

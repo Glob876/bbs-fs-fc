@@ -82,7 +82,14 @@ public class RowStyle
      */
     public static int textColor(boolean lit)
     {
-        return lit ? Colors.WHITE : Colors.setA(Colors.WHITE, REST_TEXT);
+        return textColor(lit ? 1F : 0F);
+    }
+
+    public static int textColor(float litAmount)
+    {
+        float alpha = REST_TEXT + (1F - REST_TEXT) * Math.max(0F, Math.min(1F, litAmount));
+
+        return Colors.setA(Colors.WHITE, alpha);
     }
 
     /**
@@ -91,7 +98,14 @@ public class RowStyle
      */
     public static int textColor(boolean lit, int color)
     {
-        return lit ? Colors.A100 | color : Colors.mulA(Colors.A100 | color, REST_TEXT);
+        return textColor(lit ? 1F : 0F, color);
+    }
+
+    public static int textColor(float litAmount, int color)
+    {
+        float alpha = REST_TEXT + (1F - REST_TEXT) * Math.max(0F, Math.min(1F, litAmount));
+
+        return Colors.mulA(Colors.A100 | color, alpha);
     }
 
     /**
@@ -104,6 +118,11 @@ public class RowStyle
         return textColor(lit);
     }
 
+    public static int iconColor(float litAmount)
+    {
+        return textColor(litAmount);
+    }
+
     /**
      * Lay a row's marks down in order, so no caller has to remember it: what the row belongs to
      * first, then what it is, then what the cursor and the pick are doing to it — and the bar over
@@ -113,27 +132,39 @@ public class RowStyle
      */
     public static void row(Batcher2D batcher, int x, int y, int w, int h, int color, boolean header, boolean hover, boolean picked)
     {
+        row(batcher, x, y, w, h, color, header, hover ? 1F : 0F, picked ? 1F : 0F);
+    }
+
+    public static void row(Batcher2D batcher, int x, int y, int w, int h, int color, boolean header, float hoverAmount, float pickedAmount)
+    {
         if (header)
         {
             wash(batcher, x, y, w, h, tint(color), HEADER_NEAR, HEADER_FAR);
         }
 
-        if (picked)
+        if (pickedAmount > 0F)
         {
-            wash(batcher, x, y, w, h, accent(), hover ? PICK_HOVER_NEAR : PICK_NEAR, PICK_FAR);
+            float near = PICK_NEAR + (PICK_HOVER_NEAR - PICK_NEAR) * hoverAmount;
+
+            wash(batcher, x, y, w, h, accent(), near * pickedAmount, PICK_FAR * pickedAmount);
         }
-        else if (hover)
+
+        float hoverOnly = hoverAmount * (1F - pickedAmount);
+
+        if (hoverOnly > 0F)
         {
-            wash(batcher, x, y, w, h, tint(color), HOVER_NEAR, HOVER_FAR);
+            wash(batcher, x, y, w, h, tint(color), HOVER_NEAR * hoverOnly, HOVER_FAR * hoverOnly);
         }
 
         /* A row's own colour outranks the accent on the bar: being picked must not cost a row its
          * category, and the wash has already said which of the two the pick is. */
-        int bar = color != 0 ? color : (picked ? accent() : 0);
-
-        if (bar != 0)
+        if (color != 0)
         {
-            bar(batcher, x, y, h, bar);
+            bar(batcher, x, y, h, color);
+        }
+        else if (pickedAmount > 0F)
+        {
+            bar(batcher, x, y, h, accent(), pickedAmount);
         }
     }
 
@@ -154,7 +185,17 @@ public class RowStyle
      */
     public static void hover(Batcher2D batcher, int x, int y, int w, int h, int color)
     {
-        wash(batcher, x, y, w, h, tint(color), HOVER_NEAR, HOVER_FAR);
+        hover(batcher, x, y, w, h, color, 1F);
+    }
+
+    public static void hover(Batcher2D batcher, int x, int y, int w, int h, int color, float amount)
+    {
+        if (amount <= 0F)
+        {
+            return;
+        }
+
+        wash(batcher, x, y, w, h, tint(color), HOVER_NEAR * amount, HOVER_FAR * amount);
     }
 
     /**
@@ -180,13 +221,23 @@ public class RowStyle
      */
     public static void cellWash(Batcher2D batcher, int x, int y, int w, int h, boolean hover, boolean lit)
     {
-        if (lit)
+        cellWash(batcher, x, y, w, h, hover ? 1F : 0F, lit ? 1F : 0F);
+    }
+
+    public static void cellWash(Batcher2D batcher, int x, int y, int w, int h, float hoverAmount, float litAmount)
+    {
+        if (litAmount > 0F)
         {
-            washUp(batcher, x, y, w, h, accent(), hover ? PICK_HOVER_NEAR : PICK_NEAR, PICK_FAR);
+            float near = PICK_NEAR + (PICK_HOVER_NEAR - PICK_NEAR) * hoverAmount;
+
+            washUp(batcher, x, y, w, h, accent(), near * litAmount, PICK_FAR * litAmount);
         }
-        else if (hover)
+
+        float hoverOnly = hoverAmount * (1F - litAmount);
+
+        if (hoverOnly > 0F)
         {
-            washUp(batcher, x, y, w, h, accent(), HOVER_NEAR, HOVER_FAR);
+            washUp(batcher, x, y, w, h, accent(), HOVER_NEAR * hoverOnly, HOVER_FAR * hoverOnly);
         }
     }
 
@@ -213,6 +264,11 @@ public class RowStyle
     private static void bar(Batcher2D batcher, int x, int y, int h, int color)
     {
         batcher.box(x, y, x + STRIPE, y + h, Colors.A100 | color);
+    }
+
+    private static void bar(Batcher2D batcher, int x, int y, int h, int color, float alpha)
+    {
+        batcher.box(x, y, x + STRIPE, y + h, Colors.setA(color & Colors.RGB, alpha));
     }
 
     /** The gradient itself, edge to edge — the bar goes over its start. */

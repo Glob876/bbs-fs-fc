@@ -1,6 +1,8 @@
 package mchorse.bbs_mod.ui.framework.elements.buttons;
 
+import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.ui.framework.UIContext;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.utils.Direction;
@@ -25,6 +27,11 @@ public class UIIcon extends UIClickable<UIIcon>
 
     private BooleanSupplier highlight;
     private Direction highlightEdge = Direction.BOTTOM;
+    private boolean drawOwnHighlight = true;
+
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.SmoothFloat activeAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.SmoothFloat highlightAnimation = new UIAnimation.SmoothFloat();
 
     public UIIcon(Icon icon, Consumer<UIIcon> callback)
     {
@@ -126,6 +133,13 @@ public class UIIcon extends UIClickable<UIIcon>
         return this;
     }
 
+    public UIIcon drawOwnHighlight(boolean drawOwnHighlight)
+    {
+        this.drawOwnHighlight = drawOwnHighlight;
+
+        return this;
+    }
+
     public boolean isHighlighted()
     {
         return this.highlight != null && this.highlight.getAsBoolean();
@@ -140,27 +154,29 @@ public class UIIcon extends UIClickable<UIIcon>
     @Override
     protected void renderSkin(UIContext context)
     {
-        if (this.isHighlighted())
+        boolean highlighted = this.isHighlighted();
+        float highlightAmount = this.highlightAnimation.update(highlighted);
+
+        if (this.drawOwnHighlight && highlightAmount > 0F)
         {
-            context.batcher.highlight(this.area, this.highlightEdge);
+            context.batcher.highlight(this.area, this.highlightEdge, BBSSettings.primaryColor.get(), highlightAmount);
         }
 
         Icon icon = this.getIcon();
         int color;
-        
+
         if (this.isEnabled())
         {
-            if (this.active)
-            {
-                color = this.activeColor;
-            }
-            else
-            {
-                color = this.hover ? this.hoverColor : this.iconColor;
-            }
+            float hoverAmount = this.hoverAnimation.update(this.hover);
+            float activeAmount = this.activeAnimation.update(this.active);
+            int baseColor = UIAnimation.lerpColor(this.iconColor, this.hoverColor, hoverAmount);
+
+            color = UIAnimation.lerpColor(baseColor, this.activeColor, activeAmount);
         }
         else
         {
+            this.hoverAnimation.snap(0F);
+            this.activeAnimation.snap(0F);
             color = this.disabledColor;
         }
 

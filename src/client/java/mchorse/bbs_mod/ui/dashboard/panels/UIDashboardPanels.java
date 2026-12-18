@@ -8,6 +8,7 @@ import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.events.UIEvent;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIRenderable;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.ScrollDirection;
@@ -52,11 +53,25 @@ public class UIDashboardPanels extends UIElement
     /** Every icon in the bar, in the order it was put there. */
     private final List<BarButton> buttons = new ArrayList<>();
 
+    private final UIAnimation.OvershootFloat tabHighlightPos = new UIAnimation.OvershootFloat(260_000_000L, UIAnimation.TAB_BACK_OUT_ARGS);
+    private final UIAnimation.OvershootFloat tabHighlightSize = new UIAnimation.OvershootFloat(260_000_000L, UIAnimation.TAB_BACK_OUT_ARGS);
+    private boolean tabHighlightInitialized;
+    private UIDashboardPanel lastHighlightedPanel;
+    private Direction lastHighlightedSide;
+
     public UIDashboardPanels()
     {
         this.taskBar = new UIElement();
         this.pinned = new UIElement();
-        this.panelButtons = new UIScrollView(ScrollDirection.HORIZONTAL);
+        this.panelButtons = new UIScrollView(ScrollDirection.HORIZONTAL)
+        {
+            @Override
+            protected void preRender(UIContext context)
+            {
+                super.preRender(context);
+                UIDashboardPanels.this.renderTabHighlight(context);
+            }
+        };
         this.panelButtons.scroll.cancelScrolling().noScrollbar();
         this.panelButtons.scroll.scrollSpeed = 5;
 
@@ -185,6 +200,7 @@ public class UIDashboardPanels extends UIElement
 
         /* The scroll carried over from the other axis means nothing here */
         this.panelButtons.scroll.setScroll(0);
+        this.tabHighlightInitialized = false;
 
         for (BarButton button : this.buttons)
         {
@@ -296,11 +312,12 @@ public class UIDashboardPanels extends UIElement
     public UIIcon registerPanel(UIDashboardPanel panel, IKey tooltip, Icon icon)
     {
         UIIcon button = new UIIcon(icon, (b) -> this.setPanel(panel));
+        button.drawOwnHighlight(false);
 
         this.panels.add(panel);
         this.panelButtons.add(button);
 
-        return this.addBarButton(new BarButton(button, tooltip, () -> this.panel == panel));
+        return this.addBarButton(new BarButton(panel, button, tooltip, () -> this.panel == panel));
     }
 
     /**
@@ -311,7 +328,7 @@ public class UIDashboardPanels extends UIElement
     {
         this.pinned.add(icon);
 
-        return this.addBarButton(new BarButton(icon, tooltip, null));
+        return this.addBarButton(new BarButton(null, icon, tooltip, null));
     }
 
     private UIIcon addBarButton(BarButton button)
@@ -320,6 +337,84 @@ public class UIDashboardPanels extends UIElement
         button.apply(this.side);
 
         return button.icon;
+    }
+
+    private UIIcon findActivePanelButton()
+    {
+        if (this.panel == null)
+        {
+            return null;
+        }
+
+        for (BarButton button : this.buttons)
+        {
+            if (button.panel == this.panel)
+            {
+                return button.icon;
+            }
+        }
+
+        return null;
+    }
+
+    private void renderTabHighlight(UIContext context)
+    {
+        UIIcon activeButton = this.findActivePanelButton();
+
+        if (activeButton == null || activeButton.area.w <= 0 || activeButton.area.h <= 0)
+        {
+            this.tabHighlightInitialized = false;
+
+            return;
+        }
+
+        boolean horizontal = runsHorizontally(this.side);
+        float targetPos = horizontal
+            ? (activeButton.area.x - this.panelButtons.area.x)
+            : (activeButton.area.y - this.panelButtons.area.y);
+        float targetSize = horizontal ? activeButton.area.w : activeButton.area.h;
+
+        if (!this.tabHighlightInitialized || this.lastHighlightedSide != this.side)
+        {
+            this.tabHighlightPos.snap(targetPos);
+            this.tabHighlightSize.snap(targetSize);
+            this.tabHighlightInitialized = true;
+            this.lastHighlightedSide = this.side;
+            this.lastHighlightedPanel = this.panel;
+        }
+        else if (this.lastHighlightedPanel != this.panel
+            || (!this.tabHighlightPos.isAnimating() && Math.abs(this.tabHighlightPos.getTarget() - targetPos) > 0.5F))
+        {
+            if (this.lastHighlightedPanel != this.panel)
+            {
+                this.tabHighlightPos.setTarget(targetPos);
+                this.tabHighlightSize.setTarget(targetSize);
+                this.lastHighlightedPanel = this.panel;
+            }
+            else
+            {
+                /* Layout shifted (window resize / panel button visibility change): snap directly. */
+                this.tabHighlightPos.snap(targetPos);
+                this.tabHighlightSize.snap(targetSize);
+            }
+        }
+
+        float pos = this.tabHighlightPos.sample();
+        float size = Math.max(1F, this.tabHighlightSize.sample());
+        int color = BBSSettings.primaryColor.get();
+
+        if (horizontal)
+        {
+            float drawX = this.panelButtons.area.x + pos;
+
+            context.batcher.highlight(drawX, activeButton.area.y, size, activeButton.area.h, this.side, color, 1F);
+        }
+        else
+        {
+            float drawY = this.panelButtons.area.y + pos;
+
+            context.batcher.highlight(activeButton.area.x, drawY, activeButton.area.w, size, this.side, color, 1F);
+        }
     }
 
     protected void renderBackground(UIContext context)
@@ -345,14 +440,16 @@ public class UIDashboardPanels extends UIElement
      */
     private static class BarButton
     {
+        public final UIDashboardPanel panel;
         public final UIIcon icon;
         public final IKey tooltip;
 
         /** When this button is the chosen one, or null for the icons that are never chosen. */
         public final BooleanSupplier highlight;
 
-        public BarButton(UIIcon icon, IKey tooltip, BooleanSupplier highlight)
+        public BarButton(UIDashboardPanel panel, UIIcon icon, IKey tooltip, BooleanSupplier highlight)
         {
+            this.panel = panel;
             this.icon = icon;
             this.tooltip = tooltip;
             this.highlight = highlight;

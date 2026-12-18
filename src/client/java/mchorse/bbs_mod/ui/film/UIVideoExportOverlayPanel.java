@@ -7,13 +7,16 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIDropdownButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.context.UISimpleContextMenu;
 import mchorse.bbs_mod.ui.framework.elements.input.UINumericInput;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.context.ContextMenuManager;
 import mchorse.bbs_mod.ui.utils.context.UIChoiceMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
 import mchorse.bbs_mod.utils.ScreenshotRecorder;
@@ -44,23 +47,23 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
     private boolean exportImage;
     private ScreenshotRecorder.ImageFormat imageFormat = ScreenshotRecorder.ImageFormat.PNG;
     private UIToggle exportImageToggle;
-    private UIButton imageFormatButton;
+    private UIDropdownButton imageFormatButton;
 
-    private UIButton codecButton;
-    private UIButton containerButton;
-    private UIButton presetButton;
-    private UIButton rateModeButton;
+    private UIDropdownButton codecButton;
+    private UIDropdownButton containerButton;
+    private UIDropdownButton presetButton;
+    private UIDropdownButton rateModeButton;
     private UIElement rateModeRow;
     private UINumericInput<?> qualityInput;
     private UIElement qualityRow;
     private UINumericInput<?> bitrateInput;
     private UIElement bitrateRow;
-    private UIButton pixelFormatButton;
+    private UIDropdownButton pixelFormatButton;
 
     private UINumericInput<?> widthInput;
     private UINumericInput<?> heightInput;
 
-    private UIButton audioCodecButton;
+    private UIDropdownButton audioCodecButton;
     private UINumericInput<?> audioBitrateInput;
     private UIElement audioBitrateRow;
 
@@ -104,7 +107,7 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
         });
         this.scroll.add(this.exportImageToggle);
 
-        this.imageFormatButton = new UIButton(IKey.EMPTY, (b) -> this.openImageFormatMenu());
+        this.imageFormatButton = new UIDropdownButton(IKey.EMPTY, (b) -> this.openImageFormatMenu());
         this.scroll.add(this.labeledRow(UIKeys.FILM_EXPORT_IMAGE_FORMAT, this.imageFormatButton));
     }
 
@@ -112,16 +115,16 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
     {
         this.scroll.add(UI.label(UIKeys.FILM_EXPORT_SECTION_CODEC).color(Colors.LIGHTER_GRAY).marginTop(8));
 
-        this.codecButton = new UIButton(IKey.EMPTY, (b) -> this.openCodecMenu());
+        this.codecButton = new UIDropdownButton(IKey.EMPTY, (b) -> this.openCodecMenu());
         this.scroll.add(this.labeledRow(UIKeys.FILM_EXPORT_CODEC, this.codecButton));
 
-        this.containerButton = new UIButton(IKey.EMPTY, (b) -> this.openContainerMenu());
+        this.containerButton = new UIDropdownButton(IKey.EMPTY, (b) -> this.openContainerMenu());
         this.scroll.add(this.labeledRow(UIKeys.FILM_EXPORT_CONTAINER, this.containerButton));
 
-        this.presetButton = new UIButton(IKey.EMPTY, (b) -> this.openPresetMenu());
+        this.presetButton = new UIDropdownButton(IKey.EMPTY, (b) -> this.openPresetMenu());
         this.scroll.add(this.labeledRow(UIKeys.FILM_EXPORT_PRESET, this.presetButton));
 
-        this.rateModeButton = new UIButton(IKey.EMPTY, (b) -> this.openRateModeMenu());
+        this.rateModeButton = new UIDropdownButton(IKey.EMPTY, (b) -> this.openRateModeMenu());
         this.rateModeRow = this.labeledRow(UIKeys.FILM_EXPORT_RATE_MODE, this.rateModeButton);
         this.scroll.add(this.rateModeRow);
 
@@ -133,7 +136,7 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
         this.bitrateRow = this.labeledRow(UIKeys.FILM_EXPORT_BITRATE, this.bitrateInput);
         this.scroll.add(this.bitrateRow);
 
-        this.pixelFormatButton = new UIButton(IKey.EMPTY, (b) -> this.openPixelFormatMenu());
+        this.pixelFormatButton = new UIDropdownButton(IKey.EMPTY, (b) -> this.openPixelFormatMenu());
         this.scroll.add(this.labeledRow(UIKeys.FILM_EXPORT_PIXEL_FORMAT, this.pixelFormatButton));
     }
 
@@ -155,7 +158,8 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
         });
         swap.tooltip(UIKeys.VIDEO_SETTINGS_SWAP);
 
-        UIButton resPresets = new UIButton(UIKeys.FILM_EXPORT_RESOLUTION_PRESETS, (b) -> this.openResolutionPresetsMenu());
+        UIDropdownButton resPresets = new UIDropdownButton(UIKeys.FILM_EXPORT_RESOLUTION_PRESETS, null);
+        resPresets.callback = (b) -> this.openResolutionPresetsMenu(resPresets);
         resPresets.w(70);
 
         UIElement resControls = UI.row(4, 0, 20, this.widthInput, swap, this.heightInput, resPresets);
@@ -195,7 +199,7 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
         });
         this.scroll.add(UI.row(6, 0, 20, exportAudio, mcSounds));
 
-        this.audioCodecButton = new UIButton(IKey.EMPTY, (b) -> this.openAudioCodecMenu());
+        this.audioCodecButton = new UIDropdownButton(IKey.EMPTY, (b) -> this.openAudioCodecMenu());
         this.scroll.add(this.labeledRow(UIKeys.FILM_EXPORT_AUDIO_CODEC, this.audioCodecButton));
 
         this.audioBitrateInput = UIValueFactory.intUI(BBSSettings.videoAudioBitrate, null);
@@ -315,28 +319,29 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
 
     private void openImageFormatMenu()
     {
-        UIChoiceMenu.of(ScreenshotRecorder.ImageFormat.values())
+        UIChoiceMenu<ScreenshotRecorder.ImageFormat> menu = UIChoiceMenu.of(ScreenshotRecorder.ImageFormat.values())
             .current(this.imageFormat)
-            .label((format) -> IKey.constant(format.getDisplayName()))
-            .open(this.getContext(), (picked) ->
-            {
-                this.imageFormat = picked;
-                this.refreshDynamicState();
-            });
+            .label((format) -> IKey.constant(format.getDisplayName()));
+
+        this.imageFormatButton.openChoiceMenu(this.getContext(), menu, (picked) ->
+        {
+            this.imageFormat = picked;
+            this.refreshDynamicState();
+        });
     }
 
     private void openCodecMenu()
     {
         VideoCodec current = this.getCurrentCodec();
-
-        UIChoiceMenu.of(VideoCodec.values())
+        UIChoiceMenu<VideoCodec> menu = UIChoiceMenu.of(VideoCodec.values())
             .current(current)
-            .label((codec) -> IKey.constant(codec.getDisplayName()))
-            .open(this.getContext(), (picked) ->
-            {
-                BBSSettings.applyVideoCodec(picked);
-                this.refreshDynamicState();
-            });
+            .label((codec) -> IKey.constant(codec.getDisplayName()));
+
+        this.codecButton.openChoiceMenu(this.getContext(), menu, (picked) ->
+        {
+            BBSSettings.applyVideoCodec(picked);
+            this.refreshDynamicState();
+        });
     }
 
     private void openContainerMenu()
@@ -344,30 +349,30 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
         VideoCodec codec = this.getCurrentCodec();
         VideoContainer current = this.getCurrentContainer(codec);
         List<VideoContainer> supported = codec.getSupportedContainers();
-
-        UIChoiceMenu.of(supported)
+        UIChoiceMenu<VideoContainer> menu = UIChoiceMenu.of(supported)
             .current(current)
-            .label((container) -> IKey.constant(container.getDisplayName()))
-            .open(this.getContext(), (picked) ->
-            {
-                BBSSettings.applyVideoContainer(picked);
-                this.refreshDynamicState();
-            });
+            .label((container) -> IKey.constant(container.getDisplayName()));
+
+        this.containerButton.openChoiceMenu(this.getContext(), menu, (picked) ->
+        {
+            BBSSettings.applyVideoContainer(picked);
+            this.refreshDynamicState();
+        });
     }
 
     private void openPresetMenu()
     {
         VideoCodec codec = this.getCurrentCodec();
         String current = codec.resolvePreset(BBSSettings.videoPreset.get());
-
-        UIChoiceMenu.of(codec.getPresets())
+        UIChoiceMenu<String> menu = UIChoiceMenu.of(codec.getPresets())
             .current(current)
-            .label(IKey::constant)
-            .open(this.getContext(), (picked) ->
-            {
-                BBSSettings.videoPreset.set(picked);
-                this.refreshDynamicState();
-            });
+            .label(IKey::constant);
+
+        this.presetButton.openChoiceMenu(this.getContext(), menu, (picked) ->
+        {
+            BBSSettings.videoPreset.set(picked);
+            this.refreshDynamicState();
+        });
     }
 
     private void openRateModeMenu()
@@ -375,57 +380,70 @@ public class UIVideoExportOverlayPanel extends UIOverlayPanel
         String current = VideoFFmpegBuilder.RATE_MODE_BITRATE.equalsIgnoreCase(BBSSettings.videoRateControl.get())
             ? VideoFFmpegBuilder.RATE_MODE_BITRATE
             : VideoFFmpegBuilder.RATE_MODE_QUALITY;
-
-        UIChoiceMenu.of(List.of(VideoFFmpegBuilder.RATE_MODE_QUALITY, VideoFFmpegBuilder.RATE_MODE_BITRATE))
+        UIChoiceMenu<String> menu = UIChoiceMenu.of(List.of(VideoFFmpegBuilder.RATE_MODE_QUALITY, VideoFFmpegBuilder.RATE_MODE_BITRATE))
             .current(current)
-            .label((mode) -> VideoFFmpegBuilder.RATE_MODE_BITRATE.equals(mode) ? UIKeys.FILM_EXPORT_RATE_BITRATE : UIKeys.FILM_EXPORT_RATE_QUALITY)
-            .open(this.getContext(), (picked) ->
-            {
-                BBSSettings.videoRateControl.set(picked);
-                this.refreshDynamicState();
-            });
+            .label((mode) -> VideoFFmpegBuilder.RATE_MODE_BITRATE.equals(mode) ? UIKeys.FILM_EXPORT_RATE_BITRATE : UIKeys.FILM_EXPORT_RATE_QUALITY);
+
+        this.rateModeButton.openChoiceMenu(this.getContext(), menu, (picked) ->
+        {
+            BBSSettings.videoRateControl.set(picked);
+            this.refreshDynamicState();
+        });
     }
 
     private void openPixelFormatMenu()
     {
         VideoCodec codec = this.getCurrentCodec();
         String current = codec.resolvePixelFormat(BBSSettings.videoPixelFormat.get());
-
-        UIChoiceMenu.of(codec.getPixelFormats())
+        UIChoiceMenu<String> menu = UIChoiceMenu.of(codec.getPixelFormats())
             .current(current)
-            .label(IKey::constant)
-            .open(this.getContext(), (picked) ->
-            {
-                BBSSettings.videoPixelFormat.set(picked);
-                this.refreshDynamicState();
-            });
+            .label(IKey::constant);
+
+        this.pixelFormatButton.openChoiceMenu(this.getContext(), menu, (picked) ->
+        {
+            BBSSettings.videoPixelFormat.set(picked);
+            this.refreshDynamicState();
+        });
     }
 
     private void openAudioCodecMenu()
     {
         VideoContainer container = this.getCurrentContainer(this.getCurrentCodec());
         String current = container.resolveAudioCodec(BBSSettings.videoAudioCodec.get());
-
-        UIChoiceMenu.of(container.getSupportedAudioCodecs())
+        UIChoiceMenu<String> menu = UIChoiceMenu.of(container.getSupportedAudioCodecs())
             .current(current)
-            .label(IKey::constant)
-            .open(this.getContext(), (picked) ->
-            {
-                BBSSettings.videoAudioCodec.set(picked);
-                this.refreshDynamicState();
-            });
+            .label(IKey::constant);
+
+        this.audioCodecButton.openChoiceMenu(this.getContext(), menu, (picked) ->
+        {
+            BBSSettings.videoAudioCodec.set(picked);
+            this.refreshDynamicState();
+        });
     }
 
-    private void openResolutionPresetsMenu()
+    private void openResolutionPresetsMenu(UIDropdownButton button)
     {
-        this.getContext().replaceContextMenu((menu) ->
+        button.setOpened(true);
+
+        ContextMenuManager manager = new ContextMenuManager();
+        manager.onClose((event) -> button.setOpened(false));
+        manager.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_720p, () -> this.applyResolution(1280, 720));
+        manager.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_1080P, () -> this.applyResolution(1920, 1080));
+        manager.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_1440P, () -> this.applyResolution(2560, 1440));
+        manager.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_4K, () -> this.applyResolution(3840, 2160));
+        manager.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_SHORTS_1080P, () -> this.applyResolution(1080, 1920));
+
+        UISimpleContextMenu menu = manager.create();
+
+        if (menu != null)
         {
-            menu.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_720p, () -> this.applyResolution(1280, 720));
-            menu.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_1080P, () -> this.applyResolution(1920, 1080));
-            menu.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_1440P, () -> this.applyResolution(2560, 1440));
-            menu.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_4K, () -> this.applyResolution(3840, 2160));
-            menu.action(Icons.FULLSCREEN, UIKeys.VIDEO_SETTINGS_PRESETS_SHORTS_1080P, () -> this.applyResolution(1080, 1920));
-        });
+            menu.anchorTo(button);
+            this.getContext().replaceContextMenu(menu);
+        }
+        else
+        {
+            button.setOpened(false);
+        }
     }
 
     private void applyResolution(int width, int height)

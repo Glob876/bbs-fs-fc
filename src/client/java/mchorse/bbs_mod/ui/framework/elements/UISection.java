@@ -5,6 +5,7 @@ import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
 import mchorse.bbs_mod.ui.framework.elements.utils.RowStyle;
+import mchorse.bbs_mod.ui.framework.elements.utils.UIAnimation;
 import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.utils.Area;
 import mchorse.bbs_mod.ui.utils.UIConstants;
@@ -41,6 +42,8 @@ public class UISection extends UIElement
 
     private boolean expanded = true;
     private Consumer<UISection> callback;
+    private final UIAnimation.SmoothFloat hoverAnimation = new UIAnimation.SmoothFloat();
+    private final UIAnimation.OvershootFloat arrowAnimation = new UIAnimation.OvershootFloat();
 
     public UISection()
     {
@@ -66,6 +69,7 @@ public class UISection extends UIElement
 
         this.column(UIConstants.MARGIN).stretch().vertical().padding(PADDING);
         this.add(this.title, this.fields);
+        this.arrowAnimation.snap(1F);
     }
 
     public UISection title(IKey title)
@@ -119,6 +123,7 @@ public class UISection extends UIElement
         }
 
         this.expanded = expanded;
+        this.arrowAnimation.setTarget(expanded ? 1F : 0F);
 
         if (expanded)
         {
@@ -170,11 +175,13 @@ public class UISection extends UIElement
 
         /* The header is clickable and nothing said so; it lifts under the cursor the way every row
          * that answers to the cursor does — a hint, not a pick. See {@link RowStyle}. */
-        if (this.headerArea().isInside(context))
+        float hoverAmount = this.hoverAnimation.update(this.headerArea().isInside(context));
+
+        if (hoverAmount > 0F)
         {
             Area header = this.headerArea();
 
-            RowStyle.hover(context.batcher, header.x, header.y, header.w, header.h, 0);
+            RowStyle.hover(context.batcher, header.x, header.y, header.w, header.h, 0, hoverAmount);
         }
 
         /* The block is the raised (light) surface, so inputs inside it drop to the deep surface to
@@ -200,7 +207,8 @@ public class UISection extends UIElement
         /* The 10px header has always set its text one row below true centre; an area one pixel
          * taller reproduces that through the shared centring without moving anything. */
         HEADER.set(header.x, header.y, header.w, header.h + 1);
-        renderHeader(context, HEADER, title.label, null, this.expanded, title.color);
+        float arrowProgress = this.arrowAnimation.sample();
+        renderHeader(context, HEADER, title.label, null, this.expanded, arrowProgress, title.color);
     }
 
     /**
@@ -223,6 +231,13 @@ public class UISection extends UIElement
      */
     public static void renderHeader(UIContext context, Area area, IKey title, Icon icon, Boolean expanded, int color)
     {
+        float arrowProgress = expanded == null ? 0F : (expanded ? 1F : 0F);
+
+        renderHeader(context, area, title, icon, expanded, arrowProgress, color);
+    }
+
+    public static void renderHeader(UIContext context, Area area, IKey title, Icon icon, Boolean expanded, float arrowProgress, int color)
+    {
         FontRenderer font = context.batcher.getFont();
         int x = area.x;
         int right = area.ex();
@@ -235,7 +250,7 @@ public class UISection extends UIElement
 
         if (expanded != null)
         {
-            renderArrow(context, right - ARROW_SIZE / 2F, area.my(), expanded, color);
+            renderArrow(context, right - ARROW_SIZE / 2F, area.my(), arrowProgress, color);
             right -= ARROW_SIZE + 2;
         }
 
@@ -255,11 +270,16 @@ public class UISection extends UIElement
     /** The same arrow, at the strength of whatever it belongs to — a resting row's arrow rests too. */
     public static void renderArrow(UIContext context, float cx, float cy, boolean expanded, int color)
     {
+        renderArrow(context, cx, cy, expanded ? 1F : 0F, color);
+    }
+
+    public static void renderArrow(UIContext context, float cx, float cy, float progress, int color)
+    {
         MatrixStack matrices = context.batcher.getContext().getMatrices();
 
         matrices.push();
         matrices.translate(cx, cy, 0F);
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(expanded ? 90F : 0F), 0F, 0F, 0F);
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(progress * 90F), 0F, 0F, 0F);
         context.batcher.icon(Icons.ARROW_SMALL, color, 0, 0, 0.5F, 0.5F);
         matrices.pop();
     }

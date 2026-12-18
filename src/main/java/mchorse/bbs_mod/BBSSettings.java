@@ -32,12 +32,15 @@ import mchorse.bbs_mod.utils.colors.Oklab;
 import mchorse.bbs_mod.utils.interps.IInterp;
 import mchorse.bbs_mod.utils.interps.Interpolations;
 import mchorse.bbs_mod.utils.keyframes.KeyframeStyle;
+import mchorse.bbs_mod.utils.video.VideoCodec;
+import mchorse.bbs_mod.utils.video.VideoContainer;
+import mchorse.bbs_mod.utils.video.VideoFFmpegBuilder;
 
 public class BBSSettings {
 
-	public static final String DEFAULT_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -vf %FILTERS% -c:v libx264 -preset ultrafast -tune zerolatency -qp 18 -pix_fmt yuv420p %NAME%.mp4";
-	public static final String DEFAULT_AUDIO_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -i %AUDIO_TRACK% -vf %FILTERS% -c:v libx264 -preset ultrafast -tune zerolatency -qp 18 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest %NAME%.mp4";
-	public static final String DEFAULT_MUX_FFMPEG_ARGUMENTS = "-y -i %VIDEO% -i %AUDIO_TRACK% -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest %NAME%.mp4";
+	public static final String DEFAULT_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -vf %FILTERS% -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -movflags +faststart %NAME%.mp4";
+	public static final String DEFAULT_AUDIO_FFMPEG_ARGUMENTS = "-f rawvideo -pix_fmt bgr24 -s %WIDTH%x%HEIGHT% -r %FPS% -i - -i %AUDIO_TRACK% -vf %FILTERS% -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart %NAME%.mp4";
+	public static final String DEFAULT_MUX_FFMPEG_ARGUMENTS = "-y -i %VIDEO% -i %AUDIO_TRACK% -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart %NAME%.mp4";
 
 	public static ValueColors favoriteColors;
 	public static ValueColors recentColors;
@@ -138,6 +141,16 @@ public class BBSSettings {
 	public static ValueFloat videoDelay;
 	public static ValueBoolean videoOpenFolderAfterExport;
 	public static ValueBoolean videoPlaySoundAfterExport;
+	public static ValueString videoCodec;
+	public static ValueString videoContainer;
+	public static ValueString videoRateControl;
+	public static ValueInt videoQuality;
+	public static ValueInt videoBitrate;
+	public static ValueString videoPreset;
+	public static ValueString videoPixelFormat;
+	public static ValueString videoAudioCodec;
+	public static ValueInt videoAudioBitrate;
+	public static ValueBoolean videoUseCustomArguments;
 	public static ValueString videoArguments;
 	public static ValueString videoArgumentsAudio;
 	public static ValueString videoArgumentsMux;
@@ -881,6 +894,16 @@ public class BBSSettings {
 		videoPlaySoundAfterExport = builder.getBoolean("play_sound_after_export", true);
 		videoEncoderPath = builder.getString("encoder_path", "ffmpeg");
 		videoEncoderLog = builder.getBoolean("log", true);
+		videoCodec = builder.getString("codec", VideoCodec.H264.getId());
+		videoContainer = builder.getString("container", VideoContainer.MP4.getExtension());
+		videoRateControl = builder.getString("rate_control", VideoFFmpegBuilder.RATE_MODE_QUALITY);
+		videoQuality = builder.getInt("quality", 18, 0, 63);
+		videoBitrate = builder.getInt("bitrate", 12000, 500, 200000);
+		videoPreset = builder.getString("preset", "medium");
+		videoPixelFormat = builder.getString("pixel_format", "yuv420p");
+		videoAudioCodec = builder.getString("audio_codec", "aac");
+		videoAudioBitrate = builder.getInt("audio_bitrate", 192, 64, 512);
+		videoUseCustomArguments = builder.getBoolean("use_custom_arguments", false);
 		videoArguments = builder.getString("arguments", DEFAULT_FFMPEG_ARGUMENTS);
 		videoArgumentsAudio = builder.getString("arguments_audio", DEFAULT_AUDIO_FFMPEG_ARGUMENTS);
 		videoArgumentsMux = builder.getString("arguments_mux", DEFAULT_MUX_FFMPEG_ARGUMENTS);
@@ -910,5 +933,60 @@ public class BBSSettings {
 		damageControl = builder.getBoolean("damage_control", true);
 		shaderCurvesEnabled = builder.getBoolean("shader_curves", true);
 		entitySelectorsPropertyWhitelist = builder.getString("entity_selectors_whitelist", "CustomName,Name");
+	}
+
+	/**
+	 * Build a resolved video export encoder configuration from the current settings.
+	 */
+	public static VideoFFmpegBuilder.ExportConfig createVideoExportConfig()
+	{
+		VideoCodec codec = VideoCodec.fromId(videoCodec.get());
+		VideoContainer container = VideoContainer.fromId(videoContainer.get());
+
+		return new VideoFFmpegBuilder.ExportConfig(
+			codec,
+			container,
+			videoRateControl.get(),
+			videoQuality.get(),
+			videoBitrate.get(),
+			videoPreset.get(),
+			videoPixelFormat.get(),
+			videoAudioCodec.get(),
+			videoAudioBitrate.get()
+		);
+	}
+
+	/**
+	 * Select a video codec and normalize dependent container, preset, pixel format,
+	 * quality/bitrate and audio codec settings to valid defaults for that codec.
+	 */
+	public static void applyVideoCodec(VideoCodec picked)
+	{
+		VideoCodec codec = picked != null ? picked : VideoCodec.H264;
+		VideoContainer resolvedContainer = codec.resolveContainer(VideoContainer.fromId(videoContainer.get()));
+
+		videoCodec.set(codec.getId());
+		videoContainer.set(resolvedContainer.getExtension());
+		videoPreset.set(codec.getDefaultPreset());
+		videoPixelFormat.set(codec.getDefaultPixelFormat());
+		videoQuality.set(codec.getDefaultQuality());
+		videoAudioCodec.set(resolvedContainer.resolveAudioCodec(videoAudioCodec.get()));
+
+		if (codec.supportsBitrate())
+		{
+			videoBitrate.set(codec.getDefaultBitrateKbps());
+		}
+	}
+
+	/**
+	 * Select a container and ensure the audio codec remains compatible with it.
+	 */
+	public static void applyVideoContainer(VideoContainer picked)
+	{
+		VideoCodec codec = VideoCodec.fromId(videoCodec.get());
+		VideoContainer resolvedContainer = codec.resolveContainer(picked);
+
+		videoContainer.set(resolvedContainer.getExtension());
+		videoAudioCodec.set(resolvedContainer.resolveAudioCodec(videoAudioCodec.get()));
 	}
 }

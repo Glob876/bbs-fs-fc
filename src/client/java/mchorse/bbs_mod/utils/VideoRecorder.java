@@ -6,6 +6,7 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.utils.UIUtils;
+import mchorse.bbs_mod.utils.video.VideoFFmpegBuilder;
 import net.minecraft.client.MinecraftClient;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -97,12 +98,8 @@ public class VideoRecorder
                 movieName = StringUtils.createTimestampFilename();
             }
 
-            String params = audioFile == null
-                ? BBSSettings.videoArguments.get()
-                : BBSSettings.videoArgumentsAudio.get();
             StringBuilder filters = new StringBuilder("vflip");
             float frameRate = (float) BBSRendering.getVideoFrameRate();
-
             int motionBlur = BBSRendering.getMotionBlur();
 
             for (int i = 0; i < motionBlur; i++)
@@ -115,28 +112,41 @@ public class VideoRecorder
 
             args.add(encoder);
 
-            /* Tokens are substituted after splitting, so a movie name or an audio path
-             * with spaces stays a single argument. ProcessBuilder passes quote characters
-             * literally, so they must not be added around paths either. */
-            for (String arg : params.split(" "))
+            if (BBSSettings.videoUseCustomArguments.get())
             {
-                if (arg.isEmpty())
+                String params = audioFile == null
+                    ? BBSSettings.videoArguments.get()
+                    : BBSSettings.videoArgumentsAudio.get();
+
+                /* Tokens are substituted after splitting, so a movie name or an audio path
+                 * with spaces stays a single argument. ProcessBuilder passes quote characters
+                 * literally, so they must not be added around paths either. */
+                for (String arg : params.split(" "))
                 {
-                    continue;
+                    if (arg.isEmpty())
+                    {
+                        continue;
+                    }
+
+                    arg = arg.replace("%WIDTH%", String.valueOf(width));
+                    arg = arg.replace("%HEIGHT%", String.valueOf(height));
+                    arg = arg.replace("%FPS%", String.valueOf(frameRate));
+                    arg = arg.replace("%NAME%", movieName);
+                    arg = arg.replace("%FILTERS%", filters.toString());
+
+                    if (audioFile != null)
+                    {
+                        arg = arg.replace("%AUDIO_TRACK%", audioFile.getAbsolutePath());
+                    }
+
+                    args.add(arg);
                 }
+            }
+            else
+            {
+                VideoFFmpegBuilder.ExportConfig config = BBSSettings.createVideoExportConfig();
 
-                arg = arg.replace("%WIDTH%", String.valueOf(width));
-                arg = arg.replace("%HEIGHT%", String.valueOf(height));
-                arg = arg.replace("%FPS%", String.valueOf(frameRate));
-                arg = arg.replace("%NAME%", movieName);
-                arg = arg.replace("%FILTERS%", filters.toString());
-
-                if (audioFile != null)
-                {
-                    arg = arg.replace("%AUDIO_TRACK%", audioFile.getAbsolutePath());
-                }
-
-                args.add(arg);
+                args.addAll(VideoFFmpegBuilder.buildRecordArgs(config, movieName, audioFile, width, height, frameRate, filters.toString()));
             }
 
             System.out.println("Recording video with following arguments: " + args);

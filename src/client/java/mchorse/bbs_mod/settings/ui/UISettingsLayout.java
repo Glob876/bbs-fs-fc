@@ -4,6 +4,7 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.l10n.L10n;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.settings.values.base.BaseValue;
+import mchorse.bbs_mod.settings.values.core.ValueString;
 import mchorse.bbs_mod.settings.values.numeric.ValueBoolean;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -13,8 +14,12 @@ import mchorse.bbs_mod.ui.framework.elements.buttons.UIIconToggles;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlayPanel;
 import mchorse.bbs_mod.ui.onboarding.Onboarding;
 import mchorse.bbs_mod.ui.utils.UI;
+import mchorse.bbs_mod.ui.utils.context.UIChoiceMenu;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
 import mchorse.bbs_mod.ui.utils.icons.Icons;
+import mchorse.bbs_mod.utils.video.VideoCodec;
+import mchorse.bbs_mod.utils.video.VideoContainer;
+import mchorse.bbs_mod.utils.video.VideoFFmpegBuilder;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -69,6 +74,12 @@ public class UISettingsLayout
         register(new UIResolutionRow(BBSSettings.editorPreviewCustomWidth, BBSSettings.editorPreviewCustomHeight, false));
         register(new UIExportPathRow(BBSSettings.videoExportPath));
         register(new UIEncoderPathRow(BBSSettings.videoEncoderPath));
+        register(new VideoCodecRow());
+        register(new VideoContainerRow());
+        register(new VideoRateControlRow());
+        register(new VideoPresetRow());
+        register(new VideoPixelFormatRow());
+        register(new VideoAudioCodecRow());
 
         /* The first-run flags aren't switches to flip but things to bring back */
         register(new OnboardingRow());
@@ -187,6 +198,258 @@ public class UISettingsLayout
             }
 
             action.accept(context);
+        }
+    }
+
+    private abstract static class SingleChoiceRow<T> implements IValueRow
+    {
+        protected final ValueString value;
+
+        protected SingleChoiceRow(ValueString value)
+        {
+            this.value = value;
+        }
+
+        @Override
+        public List<BaseValue> getValues()
+        {
+            return Collections.singletonList(this.value);
+        }
+
+        @Override
+        public List<UIElement> create(UIElement ui)
+        {
+            UIButton button = new UIButton(this.currentLabel(), (b) ->
+            {
+                UIChoiceMenu.of(this.options())
+                    .current(this.currentOption())
+                    .label(this::optionLabel)
+                    .open(ui.getContext(), (picked) ->
+                    {
+                        this.onPick(picked);
+                        b.label = this.currentLabel();
+
+                        if (ui instanceof UISettingsOverlayPanel panel)
+                        {
+                            panel.refresh();
+                        }
+                    });
+            });
+
+            return Collections.singletonList(UIValueFactory.column(button, this.value));
+        }
+
+        protected abstract Iterable<T> options();
+
+        protected abstract T currentOption();
+
+        protected abstract IKey optionLabel(T option);
+
+        protected IKey currentLabel()
+        {
+            return this.optionLabel(this.currentOption());
+        }
+
+        protected abstract void onPick(T picked);
+    }
+
+    private static class VideoCodecRow extends SingleChoiceRow<VideoCodec>
+    {
+        VideoCodecRow()
+        {
+            super(BBSSettings.videoCodec);
+        }
+
+        @Override
+        protected Iterable<VideoCodec> options()
+        {
+            return List.of(VideoCodec.values());
+        }
+
+        @Override
+        protected VideoCodec currentOption()
+        {
+            return VideoCodec.fromId(this.value.get());
+        }
+
+        @Override
+        protected IKey optionLabel(VideoCodec option)
+        {
+            return IKey.constant(option.getDisplayName());
+        }
+
+        @Override
+        protected void onPick(VideoCodec picked)
+        {
+            BBSSettings.applyVideoCodec(picked);
+        }
+    }
+
+    private static class VideoContainerRow extends SingleChoiceRow<VideoContainer>
+    {
+        VideoContainerRow()
+        {
+            super(BBSSettings.videoContainer);
+        }
+
+        @Override
+        protected Iterable<VideoContainer> options()
+        {
+            return VideoCodec.fromId(BBSSettings.videoCodec.get()).getSupportedContainers();
+        }
+
+        @Override
+        protected VideoContainer currentOption()
+        {
+            return VideoCodec.fromId(BBSSettings.videoCodec.get()).resolveContainer(VideoContainer.fromId(this.value.get()));
+        }
+
+        @Override
+        protected IKey optionLabel(VideoContainer option)
+        {
+            return IKey.constant(option.getDisplayName());
+        }
+
+        @Override
+        protected void onPick(VideoContainer picked)
+        {
+            BBSSettings.applyVideoContainer(picked);
+        }
+    }
+
+    private static class VideoRateControlRow extends SingleChoiceRow<String>
+    {
+        VideoRateControlRow()
+        {
+            super(BBSSettings.videoRateControl);
+        }
+
+        @Override
+        protected Iterable<String> options()
+        {
+            return List.of(VideoFFmpegBuilder.RATE_MODE_QUALITY, VideoFFmpegBuilder.RATE_MODE_BITRATE);
+        }
+
+        @Override
+        protected String currentOption()
+        {
+            return VideoFFmpegBuilder.RATE_MODE_BITRATE.equalsIgnoreCase(this.value.get())
+                ? VideoFFmpegBuilder.RATE_MODE_BITRATE
+                : VideoFFmpegBuilder.RATE_MODE_QUALITY;
+        }
+
+        @Override
+        protected IKey optionLabel(String option)
+        {
+            return VideoFFmpegBuilder.RATE_MODE_BITRATE.equals(option) ? UIKeys.FILM_EXPORT_RATE_BITRATE : UIKeys.FILM_EXPORT_RATE_QUALITY;
+        }
+
+        @Override
+        protected void onPick(String picked)
+        {
+            this.value.set(picked);
+        }
+    }
+
+    private static class VideoPresetRow extends SingleChoiceRow<String>
+    {
+        VideoPresetRow()
+        {
+            super(BBSSettings.videoPreset);
+        }
+
+        @Override
+        protected Iterable<String> options()
+        {
+            return VideoCodec.fromId(BBSSettings.videoCodec.get()).getPresets();
+        }
+
+        @Override
+        protected String currentOption()
+        {
+            return VideoCodec.fromId(BBSSettings.videoCodec.get()).resolvePreset(this.value.get());
+        }
+
+        @Override
+        protected IKey optionLabel(String option)
+        {
+            return IKey.constant(option);
+        }
+
+        @Override
+        protected void onPick(String picked)
+        {
+            this.value.set(picked);
+        }
+    }
+
+    private static class VideoPixelFormatRow extends SingleChoiceRow<String>
+    {
+        VideoPixelFormatRow()
+        {
+            super(BBSSettings.videoPixelFormat);
+        }
+
+        @Override
+        protected Iterable<String> options()
+        {
+            return VideoCodec.fromId(BBSSettings.videoCodec.get()).getPixelFormats();
+        }
+
+        @Override
+        protected String currentOption()
+        {
+            return VideoCodec.fromId(BBSSettings.videoCodec.get()).resolvePixelFormat(this.value.get());
+        }
+
+        @Override
+        protected IKey optionLabel(String option)
+        {
+            return IKey.constant(option);
+        }
+
+        @Override
+        protected void onPick(String picked)
+        {
+            this.value.set(picked);
+        }
+    }
+
+    private static class VideoAudioCodecRow extends SingleChoiceRow<String>
+    {
+        VideoAudioCodecRow()
+        {
+            super(BBSSettings.videoAudioCodec);
+        }
+
+        @Override
+        protected Iterable<String> options()
+        {
+            VideoCodec codec = VideoCodec.fromId(BBSSettings.videoCodec.get());
+            VideoContainer container = codec.resolveContainer(VideoContainer.fromId(BBSSettings.videoContainer.get()));
+
+            return container.getSupportedAudioCodecs();
+        }
+
+        @Override
+        protected String currentOption()
+        {
+            VideoCodec codec = VideoCodec.fromId(BBSSettings.videoCodec.get());
+            VideoContainer container = codec.resolveContainer(VideoContainer.fromId(BBSSettings.videoContainer.get()));
+
+            return container.resolveAudioCodec(this.value.get());
+        }
+
+        @Override
+        protected IKey optionLabel(String option)
+        {
+            return IKey.constant(option);
+        }
+
+        @Override
+        protected void onPick(String picked)
+        {
+            this.value.set(picked);
         }
     }
 }

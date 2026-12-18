@@ -207,42 +207,24 @@ public class UIFilmPreview extends UIElement
                 return;
             }
 
-            int duration = this.panel.getData().camera.calculateDuration();
-            UIFilmPanel.applyExportSizeToBBS();
-            BBSRendering.scheduleAfterNextExportFrame(() ->
+            if (Window.isShiftPressed())
             {
-                this.panel.recorder.startRecording(duration, BBSRendering.getTexture().id, BBSRendering.getVideoWidth(), BBSRendering.getVideoHeight());
-            });
+                this.startVideoExport();
+            }
+            else
+            {
+                UIOverlay.addOverlay(
+                    this.getContext(),
+                    new UIVideoExportOverlayPanel(this.panel, this::startVideoExport, this::takeScreenshot),
+                    460,
+                    440
+                );
+            }
         });
         this.recordVideo.tooltip(UIKeys.CAMERA_TOOLTIPS_RECORD);
         this.recordVideo.context((menu) ->
         {
-            menu.action(Icons.CAMERA, UIKeys.FILM_SCREENSHOT, () ->
-            {
-                ScreenshotRecorder recorder = BBSModClient.getScreenshotRecorder();
-                File output = Window.isAltPressed() ? null : recorder.getScreenshotFile();
-
-                UIFilmPanel.applyExportSizeToBBS();
-                BBSRendering.scheduleAfterNextExportFrame(() ->
-                {
-                    Texture texture = BBSRendering.getTexture();
-                    int w = BBSRendering.getVideoWidth();
-                    int h = BBSRendering.getVideoHeight();
-                    recorder.takeScreenshot(output, texture.id, w, h);
-                    this.panel.restorePreviewSize();
-
-                    UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
-                    if (currentMenu != null)
-                    {
-                        UIMessageFolderOverlayPanel overlayPanel = new UIMessageFolderOverlayPanel(
-                            UIKeys.FILM_SCREENSHOT_TITLE,
-                            UIKeys.FILM_SCREENSHOT_DESCRIPTION,
-                            recorder.getScreenshots()
-                        );
-                        UIOverlay.addOverlay(currentMenu.context, overlayPanel);
-                    }
-                });
-            });
+            menu.action(Icons.CAMERA, UIKeys.FILM_SCREENSHOT, () -> this.takeScreenshot(ScreenshotRecorder.ImageFormat.PNG));
 
             menu.action(Icons.FILM, UIKeys.CAMERA_TOOLTIPS_OPEN_VIDEOS, () -> this.panel.recorder.openMovies());
             menu.action(Icons.GEAR, UIKeys.CAMERA_TOOLTIPS_OPEN_VIDEO_SETTINGS, () ->
@@ -330,6 +312,49 @@ public class UIFilmPreview extends UIElement
         }
 
         return true;
+    }
+
+    private void takeScreenshot(ScreenshotRecorder.ImageFormat format)
+    {
+        ScreenshotRecorder recorder = BBSModClient.getScreenshotRecorder();
+        File output = Window.isAltPressed() ? null : recorder.getScreenshotFile(format);
+
+        UIFilmPanel.applyExportSizeToBBS();
+        BBSRendering.scheduleAfterNextExportFrame(() ->
+        {
+            Texture texture = BBSRendering.getTexture();
+            int w = BBSRendering.getVideoWidth();
+            int h = BBSRendering.getVideoHeight();
+            recorder.takeScreenshot(output, texture.id, w, h);
+            this.panel.restorePreviewSize();
+
+            UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
+            if (currentMenu != null)
+            {
+                UIMessageFolderOverlayPanel overlayPanel = new UIMessageFolderOverlayPanel(
+                    UIKeys.FILM_SCREENSHOT_TITLE,
+                    UIKeys.FILM_SCREENSHOT_DESCRIPTION,
+                    recorder.getScreenshots()
+                );
+                UIOverlay.addOverlay(currentMenu.context, overlayPanel);
+            }
+        });
+    }
+
+    private void startVideoExport()
+    {
+        if (!this.canExport())
+        {
+            return;
+        }
+
+        int duration = this.panel.getData().camera.calculateDuration();
+
+        UIFilmPanel.applyExportSizeToBBS();
+        BBSRendering.scheduleAfterNextExportFrame(() ->
+        {
+            this.panel.recorder.startRecording(duration, BBSRendering.getTexture().id, BBSRendering.getVideoWidth(), BBSRendering.getVideoHeight());
+        });
     }
 
     private void renderAudio()

@@ -7,6 +7,7 @@ import mchorse.bbs_mod.utils.resources.Pixels;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
+import javax.imageio.ImageIO;
 import java.awt.Image;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
@@ -18,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.FloatBuffer;
+import java.util.Locale;
 
 /**
  * Screenshot recorder
@@ -100,11 +102,75 @@ public class ScreenshotRecorder
     }
 
     /**
+     * Supported image formats for screenshot export.
+     */
+    public enum ImageFormat
+    {
+        PNG("PNG", "png"),
+        JPG("JPG", "jpg"),
+        BMP("BMP", "bmp");
+
+        private final String displayName;
+        private final String extension;
+
+        ImageFormat(String displayName, String extension)
+        {
+            this.displayName = displayName;
+            this.extension = extension;
+        }
+
+        public String getDisplayName()
+        {
+            return this.displayName;
+        }
+
+        public String getExtension()
+        {
+            return this.extension;
+        }
+
+        public static ImageFormat fromFile(File file)
+        {
+            if (file == null)
+            {
+                return PNG;
+            }
+
+            String name = file.getName().toLowerCase(Locale.ROOT);
+
+            for (ImageFormat format : values())
+            {
+                if (name.endsWith("." + format.extension))
+                {
+                    return format;
+                }
+            }
+
+            if (name.endsWith(".jpeg"))
+            {
+                return JPG;
+            }
+
+            return PNG;
+        }
+    }
+
+    /**
      * Get screenshot file for a screenshot
      */
     public File getScreenshotFile()
     {
-        return new File(this.screenshots, StringUtils.createTimestampFilename() + ".png");
+        return this.getScreenshotFile(ImageFormat.PNG);
+    }
+
+    /**
+     * Get screenshot file for a screenshot in the given format
+     */
+    public File getScreenshotFile(ImageFormat format)
+    {
+        ImageFormat resolved = format == null ? ImageFormat.PNG : format;
+
+        return new File(this.screenshots, StringUtils.createTimestampFilename() + "." + resolved.getExtension());
     }
 
     /**
@@ -148,11 +214,23 @@ public class ScreenshotRecorder
                 }
                 else
                 {
-                    Pixels pixels = Pixels.fromIntArray(this.width, this.height, this.data);
+                    ImageFormat format = ImageFormat.fromFile(this.destination);
 
-                    PNGEncoder.writeToFile(pixels, this.destination);
+                    if (format == ImageFormat.PNG)
+                    {
+                        Pixels pixels = Pixels.fromIntArray(this.width, this.height, this.data);
 
-                    pixels.delete();
+                        PNGEncoder.writeToFile(pixels, this.destination);
+
+                        pixels.delete();
+                    }
+                    else
+                    {
+                        BufferedImage image = new BufferedImage(this.width, this.height, BufferedImage.TYPE_INT_RGB);
+
+                        image.setRGB(0, 0, this.width, this.height, this.data, 0, this.width);
+                        ImageIO.write(image, format.getExtension(), this.destination);
+                    }
                 }
 
                 UIUtils.playClick();

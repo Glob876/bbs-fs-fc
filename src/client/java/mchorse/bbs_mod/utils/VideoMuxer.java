@@ -2,6 +2,7 @@ package mchorse.bbs_mod.utils;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSSettings;
+import mchorse.bbs_mod.utils.video.VideoFFmpegBuilder;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -33,22 +34,31 @@ public class VideoMuxer
 
             args.add(FFMpegUtils.getFFMPEG());
 
-            /* Tokens are substituted after splitting, so file names with spaces stay
-             * single arguments. ProcessBuilder passes quote characters literally, so
-             * they must not be added around paths. Both files sit in the working
-             * directory, plain names keep the arguments path-free. */
-            for (String arg : BBSSettings.videoArgumentsMux.get().split(" "))
+            if (BBSSettings.videoUseCustomArguments.get())
             {
-                if (arg.isEmpty())
+                /* Tokens are substituted after splitting, so file names with spaces stay
+                 * single arguments. ProcessBuilder passes quote characters literally, so
+                 * they must not be added around paths. Both files sit in the working
+                 * directory, plain names keep the arguments path-free. */
+                for (String arg : BBSSettings.videoArgumentsMux.get().split(" "))
                 {
-                    continue;
+                    if (arg.isEmpty())
+                    {
+                        continue;
+                    }
+
+                    arg = arg.replace("%VIDEO%", video.getName());
+                    arg = arg.replace("%AUDIO_TRACK%", audio.getName());
+                    arg = arg.replace("%NAME%", tempName);
+
+                    args.add(arg);
                 }
+            }
+            else
+            {
+                VideoFFmpegBuilder.ExportConfig config = BBSSettings.createVideoExportConfig();
 
-                arg = arg.replace("%VIDEO%", video.getName());
-                arg = arg.replace("%AUDIO_TRACK%", audio.getName());
-                arg = arg.replace("%NAME%", tempName);
-
-                args.add(arg);
+                args.addAll(VideoFFmpegBuilder.buildMuxArgs(config, video.getName(), audio.getName(), tempName));
             }
 
             System.out.println("Muxing audio with following arguments: " + args);

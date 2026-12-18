@@ -7,6 +7,7 @@ import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.client.BBSRendering;
 import mchorse.bbs_mod.client.BBSShaders;
+import mchorse.bbs_mod.client.SkinLayers3DCompat;
 import mchorse.bbs_mod.client.renderer.ItemPredicateDonor;
 import mchorse.bbs_mod.client.renderer.ThirdPersonItemUse;
 import mchorse.bbs_mod.client.renderer.entity.ActorEntityRenderer;
@@ -177,7 +178,19 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
     public ModelInstance getModel()
     {
-        return getModel(this.form);
+        ModelInstance model = getModel(this.form);
+
+        if (!this.rest && model != null && SkinLayers3DCompat.isActive())
+        {
+            ModelInstance layeredModel = SkinLayers3DCompat.resolve3DModel(this.form.model.get());
+
+            if (layeredModel != null)
+            {
+                return layeredModel;
+            }
+        }
+
+        return model;
     }
 
     @Override

@@ -211,20 +211,25 @@ public class UISkinColorPanel extends UIElement
         this.hueArea.set(this.hsvArea.ex() + GAP, y, HUE_WIDTH, hsvH);
 
         int rowY = this.hsvArea.ey() + 6;
+        int localRowY = rowY - this.area.y;
 
         this.primaryArea.set(x, rowY, SWATCH_SIZE, SWATCH_SIZE);
+        this.swapButton.relative(this).xy((this.primaryArea.ex() + 3) - this.area.x, localRowY).wh(SWATCH_SIZE, SWATCH_SIZE);
         this.swapButton.area.set(this.primaryArea.ex() + 3, rowY, SWATCH_SIZE, SWATCH_SIZE);
         this.secondaryArea.set(this.swapButton.area.ex() + 3, rowY, SWATCH_SIZE, SWATCH_SIZE);
 
         int hexX = this.secondaryArea.ex() + 5;
         int hexW = Math.max(44, x + innerW - hexX);
 
+        this.hexInput.relative(this).xy(hexX - this.area.x, localRowY).wh(hexW, SWATCH_SIZE);
         this.hexInput.area.set(hexX, rowY, hexW, SWATCH_SIZE);
 
         int alphaY = rowY + SWATCH_SIZE + 5;
         int alphaLabelW = 40;
+        int alphaW = Math.max(40, innerW - alphaLabelW);
 
-        this.alphaSlider.area.set(x + alphaLabelW, alphaY, Math.max(40, innerW - alphaLabelW), UIConstants.CONTROL_HEIGHT);
+        this.alphaSlider.relative(this).xy((x + alphaLabelW) - this.area.x, alphaY - this.area.y).wh(alphaW, UIConstants.CONTROL_HEIGHT);
+        this.alphaSlider.area.set(x + alphaLabelW, alphaY, alphaW, UIConstants.CONTROL_HEIGHT);
 
         int paletteY = alphaY + UIConstants.CONTROL_HEIGHT + 14;
         int perRow = Math.max(1, (innerW + PALETTE_GAP) / (PALETTE_CELL + PALETTE_GAP));

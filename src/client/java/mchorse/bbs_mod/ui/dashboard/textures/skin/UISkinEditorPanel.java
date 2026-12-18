@@ -241,15 +241,30 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
         this.buildCenterPanel();
         this.buildRightPanel();
 
-        this.outlinerSplitter.measure(this).onChange(this::relayout);
-        this.rightSplitter.measure(this).fromEnd().onChange(this::relayout);
+        this.topBar.relative(this).xy(0, 0).w(1F).h(TOP_BAR_H);
+        this.toolRail.relative(this).xy(0, TOP_BAR_H).w(TOOL_RAIL_W).h(1F, -TOP_BAR_H - STATUS_BAR_H);
+        this.outlinerPanel.relative(this).xy(TOOL_RAIL_W, TOP_BAR_H).w(this.outlinerSplitter.getPixels()).h(1F, -TOP_BAR_H - STATUS_BAR_H);
+        this.rightPanel.relative(this).x(1F).y(TOP_BAR_H).w(this.rightSplitter.getPixels()).h(1F, -TOP_BAR_H - STATUS_BAR_H).anchorX(1F);
+        this.centerPanel.relative(this.outlinerPanel).x(1F, 1).y(0).wTo(this.rightPanel.area, 0F, -1).h(1F);
+        this.viewportBar.relative(this.centerPanel).xy(0, 0).w(1F).h(VIEWPORT_BAR_H);
+        this.viewport3D.relative(this.centerPanel).xy(0, VIEWPORT_BAR_H).w(1F).h(1F, -VIEWPORT_BAR_H);
+        this.colorPanel.relative(this.rightPanel).xy(0, 0).w(1F).h(200);
+        this.uvSection.relative(this.rightPanel).xy(0, 214).w(1F).h(1F, -214);
+        this.uvToolbar.relative(this.uvSection).xy(4, 0).w(1F, -8).h(18);
+        this.uvEditor.relative(this.uvSection).xy(0, 20).w(1F).h(1F, -20);
 
+        this.outlinerSplitter.measure(this.outlinerPanel, this).onChange(this::relayout);
+        this.rightSplitter.measure(this.rightPanel, this).fromEnd().onChange(this::relayout);
+        this.outlinerSplitter.relative(this.outlinerPanel).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+        this.rightSplitter.relative(this.rightPanel).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+
+        /* rightPanel must precede centerPanel because centerPanel sizes itself to rightPanel.area. */
         this.add(
             this.topBar,
             this.toolRail,
             this.outlinerPanel,
-            this.centerPanel,
             this.rightPanel,
+            this.centerPanel,
             this.outlinerSplitter,
             this.rightSplitter
         );
@@ -445,16 +460,17 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
     private void buildOutliner()
     {
         this.outlinerOverlayBtn = new UIIcon(Icons.LAYOUT, (b) -> this.toggleAllOverlay());
-        this.outlinerOverlayBtn.wh(16, 16);
         this.outlinerOverlayBtn.highlight(this::anyOverlayVisible, Direction.BOTTOM);
         this.outlinerOverlayBtn.tooltip(UIKeys.SKIN_EDITOR_TOGGLE_OVERLAY, Direction.BOTTOM);
+        this.outlinerOverlayBtn.relative(this.outlinerPanel).x(1F, -54).y(2).wh(16, 16);
 
         this.outlinerAllBtn = new UIButton(UIKeys.SKIN_EDITOR_ALL_PARTS, (b) -> this.showAllParts());
-        this.outlinerAllBtn.wh(34, 16);
         this.outlinerAllBtn.tooltip(UIKeys.SKIN_EDITOR_ALL_PARTS_TOOLTIP, Direction.BOTTOM);
+        this.outlinerAllBtn.relative(this.outlinerPanel).x(1F, -36).y(2).wh(34, 16);
 
         this.outlinerList.scroll.cancelScrolling();
-        this.outlinerList.column(1).stretch().vertical().height(16).padding(2);
+        this.outlinerList.column(1).stretch().vertical().scroll().height(16).padding(2);
+        this.outlinerList.relative(this.outlinerPanel).xy(0, 20).w(1F).h(1F, -20);
 
         BoxId[][] pairs = new BoxId[][] {
             {BoxId.HEAD, BoxId.HAT},
@@ -771,6 +787,7 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
         if (mode == ViewMode.ONLY_2D)
         {
             this.uvEditor.removeFromParent();
+            this.uvEditor.relative(this.centerPanel).xy(0, 0).w(1F).h(1F);
             this.centerPanel.add(this.uvEditor);
             this.viewport3D.setVisible(false);
             this.viewportBar.setVisible(false);
@@ -780,6 +797,7 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
         else
         {
             this.uvEditor.removeFromParent();
+            this.uvEditor.relative(this.uvSection).xy(0, 20).w(1F).h(1F, -20);
             this.uvSection.add(this.uvEditor);
             this.viewport3D.setVisible(true);
             this.viewportBar.setVisible(true);
@@ -793,14 +811,12 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
     @Override
     protected void afterResizeApplied()
     {
+        this.updateFlexSizes();
         super.afterResizeApplied();
-        this.relayout();
     }
 
-    private void relayout()
+    private void updateFlexSizes()
     {
-        int x = this.area.x;
-        int y = this.area.y;
         int w = this.area.w;
         int h = this.area.h;
 
@@ -809,65 +825,29 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
             return;
         }
 
-        int bodyY = y + TOP_BAR_H;
         int bodyH = Math.max(0, h - TOP_BAR_H - STATUS_BAR_H);
-
-        this.topBar.area.set(x, y, w, TOP_BAR_H);
-
-        /* Right panel width */
-        int rightW = MathUtils.clamp(this.rightSplitter.getPixels(), MIN_RIGHT_W, Math.min(MAX_RIGHT_W, w / 2));
+        int rightW = MathUtils.clamp(this.rightSplitter.getPixels(), MIN_RIGHT_W, Math.min(MAX_RIGHT_W, Math.max(MIN_RIGHT_W, w / 2)));
         int outlinerW = MathUtils.clamp(this.outlinerSplitter.getPixels(), MIN_OUTLINER_W, Math.min(MAX_OUTLINER_W, Math.max(MIN_OUTLINER_W, w - TOOL_RAIL_W - rightW - 120)));
 
-        this.toolRail.area.set(x, bodyY, TOOL_RAIL_W, bodyH);
-        this.outlinerPanel.area.set(x + TOOL_RAIL_W, bodyY, outlinerW, bodyH);
-        this.outlinerOverlayBtn.area.set(this.outlinerPanel.area.ex() - 54, bodyY + 2, 16, 16);
-        this.outlinerAllBtn.area.set(this.outlinerPanel.area.ex() - 36, bodyY + 2, 34, 16);
-        this.outlinerList.area.set(this.outlinerPanel.area.x, bodyY + 20, outlinerW, Math.max(0, bodyH - 20));
-        this.outlinerList.resize();
-
-        int centerX = this.outlinerPanel.area.ex() + 1;
-        int centerW = Math.max(60, w - (centerX - x) - rightW - 1);
-
-        this.centerPanel.area.set(centerX, bodyY, centerW, bodyH);
-        this.viewportBar.area.set(centerX, bodyY, centerW, VIEWPORT_BAR_H);
-
-        if (this.viewMode == ViewMode.ONLY_2D)
-        {
-            this.uvEditor.area.set(centerX, bodyY, centerW, bodyH);
-        }
-        else
-        {
-            this.viewport3D.area.set(centerX, bodyY + VIEWPORT_BAR_H, centerW, Math.max(0, bodyH - VIEWPORT_BAR_H));
-        }
-
-        int rightX = x + w - rightW;
-
-        this.rightPanel.area.set(rightX, bodyY, rightW, bodyH);
+        this.outlinerPanel.w(outlinerW);
+        this.rightPanel.w(rightW);
 
         int colorH = this.colorPanel.getPreferredHeight(rightW);
         int maxColorH = this.viewMode == ViewMode.SPLIT ? Math.max(120, bodyH - 140) : bodyH;
         colorH = Math.min(colorH, maxColorH);
 
-        this.colorPanel.area.set(rightX, bodyY, rightW, colorH);
-        this.colorPanel.resize();
+        this.colorPanel.h(colorH);
+        this.uvSection.y(colorH + 14).h(1F, -(colorH + 14));
+    }
 
-        if (this.viewMode == ViewMode.SPLIT)
+    private void relayout()
+    {
+        this.updateFlexSizes();
+
+        if (this.area.w > 0 && this.area.h > 0)
         {
-            int uvY = bodyY + colorH + 14;
-            int uvH = Math.max(40, bodyH - (uvY - bodyY));
-
-            this.uvSection.area.set(rightX, uvY, rightW, uvH);
-            this.uvToolbar.area.set(rightX + 4, uvY, rightW - 8, 18);
-            this.uvEditor.area.set(rightX, uvY + 20, rightW, Math.max(20, uvH - 20));
+            this.resize();
         }
-
-        this.outlinerSplitter.area.set(this.outlinerPanel.area.ex() - 3, bodyY + bodyH / 2 - 20, 6, 40);
-        this.rightSplitter.area.set(this.rightPanel.area.x - 3, bodyY + bodyH / 2 - 20, 6, 40);
-
-        this.topBar.resize();
-        this.toolRail.resize();
-        this.viewportBar.resize();
-        this.uvToolbar.resize();
     }
 
     private boolean anyOverlayVisible()
@@ -1098,11 +1078,6 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
     @Override
     public void render(UIContext context)
     {
-        if (this.topBar.area.w != this.area.w || this.topBar.area.x != this.area.x || this.topBar.area.y != this.area.y)
-        {
-            this.relayout();
-        }
-
         int chrome = BBSSettings.chromeSurface();
         int divider = 0x26FFFFFF;
 

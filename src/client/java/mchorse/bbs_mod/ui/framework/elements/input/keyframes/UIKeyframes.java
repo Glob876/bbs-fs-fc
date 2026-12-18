@@ -479,7 +479,7 @@ public class UIKeyframes extends UITimelineCanvas
                 {
                     Keyframe kf = list.get(i);
 
-                    if (kf.getFactory().compare(keyframe.a.getValue(), kf.getValue()))
+                    if (kf.getFactory().compareKeyframes(keyframe.a, kf))
                     {
                         sheet.selection.add(i);
                     }

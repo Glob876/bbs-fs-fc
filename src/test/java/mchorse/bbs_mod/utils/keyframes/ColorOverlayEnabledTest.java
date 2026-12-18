@@ -21,6 +21,7 @@ public class ColorOverlayEnabledTest
         testTwoDisabledKeysStayOff();
         testRegularColorChannelIgnoresEnabledFlag();
         testLoopSeamIntoDisabledOverlayKeyframe();
+        testCompareKeyframesAccountsForEnabledFlag();
 
         System.out.println("PASS: " + checks + " checks");
     }
@@ -159,6 +160,29 @@ public class ColorOverlayEnabledTest
         near(value.r, 1F, "loop seam fade out keeps active R");
         near(value.b, 0F, "loop seam fade out keeps active B");
         near(value.a, 0.5F, "loop seam fade out interpolates alpha linearly");
+    }
+
+    private static void testCompareKeyframesAccountsForEnabledFlag()
+    {
+        KeyframeChannel<Color> overlayChannel = new KeyframeChannel<>("color_overlay", KeyframeFactories.COLOR);
+        Keyframe<Color> onKey = overlayChannel.get(overlayChannel.insert(0F, new Color(1F, 1F, 1F, 1F)));
+        Keyframe<Color> offKey = overlayChannel.get(overlayChannel.insert(10F, new Color(1F, 1F, 1F, 1F)));
+        Keyframe<Color> offKey2 = overlayChannel.get(overlayChannel.insert(20F, new Color(1F, 1F, 1F, 1F)));
+        offKey.setEnabled(false);
+        offKey2.setEnabled(false);
+
+        check(!KeyframeFactories.COLOR.compareKeyframes(onKey, offKey), "overlay enabled vs disabled keyframes must not compare equal");
+        check(KeyframeFactories.COLOR.compareKeyframes(offKey, offKey2), "overlay disabled keyframes with same color compare equal");
+
+        Keyframe<Color> transparentOnKey = overlayChannel.get(overlayChannel.insert(30F, new Color(1F, 1F, 1F, 0F)));
+        check(KeyframeFactories.COLOR.compareKeyframes(offKey, transparentOnKey), "overlay disabled key matches zero-alpha key of same RGB");
+
+        KeyframeChannel<Color> regularChannel = new KeyframeChannel<>("color", KeyframeFactories.COLOR);
+        Keyframe<Color> regularOn = regularChannel.get(regularChannel.insert(0F, new Color(1F, 1F, 1F, 1F)));
+        Keyframe<Color> regularOff = regularChannel.get(regularChannel.insert(10F, new Color(1F, 1F, 1F, 1F)));
+        regularOff.setEnabled(false);
+
+        check(KeyframeFactories.COLOR.compareKeyframes(regularOn, regularOff), "regular color channel ignores enabled flag in comparison");
     }
 
     private static void check(boolean condition, String message)

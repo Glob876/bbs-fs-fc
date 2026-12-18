@@ -19,6 +19,15 @@ public interface IKeyframeFactory <T>
         return Objects.equals(a, b);
     }
 
+    /**
+     * Compare two keyframes by their effective values (e.g. accounting for the enabled
+     * toggle on color overlay tracks).
+     */
+    public default boolean compareKeyframes(Keyframe<T> a, Keyframe<T> b)
+    {
+        return this.compare(a.getValue(), b.getValue());
+    }
+
     public T copy(T value);
 
     /**

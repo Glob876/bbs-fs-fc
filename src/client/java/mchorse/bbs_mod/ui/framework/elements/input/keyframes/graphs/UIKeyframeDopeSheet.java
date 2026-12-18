@@ -1276,7 +1276,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
                 break;
             }
 
-            if (previous.getFactory().compare(previous.getValue(), frame.getValue()))
+            if (previous.getFactory().compareKeyframes(previous, frame))
             {
                 int w = trackWidth + 2;
 
@@ -1333,6 +1333,12 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
         { net.minecraft.client.render.BuiltBuffer __bbsBuilt = builder.endNullable(); if (__bbsBuilt != null) BufferRenderer.drawWithGlobalProgram(__bbsBuilt); }
     }
 
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static boolean sameKeyframeValue(Keyframe<?> a, Keyframe<?> b)
+    {
+        return ((mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory) a.getFactory()).compareKeyframes(a, b);
+    }
+
     /** Uniform strip from the midpoint handle to the slow-side key; opacity follows shift intensity. */
     private void renderMotionShiftBars(UIContext context, BufferBuilder builder, Matrix4f matrix, Area area, UIKeyframeSheet sheet, int y, int width)
     {
@@ -1362,7 +1368,7 @@ public class UIKeyframeDopeSheet implements IUIKeyframeGraph
             {
                 previousA = segment.a;
                 previousB = segment.b;
-                same = segment.a.getFactory().compare(segment.a.getValue(), segment.b.getValue());
+                same = sameKeyframeValue(segment.a, segment.b);
             }
             /* Equal values already have their hold strip; don't make it darker by drawing twice. */
             if (same) continue;

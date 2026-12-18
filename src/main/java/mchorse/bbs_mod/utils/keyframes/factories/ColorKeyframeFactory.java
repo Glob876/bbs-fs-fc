@@ -44,6 +44,17 @@ public class ColorKeyframeFactory implements IKeyframeFactory<Color>
     }
 
     @Override
+    public boolean compareKeyframes(Keyframe<Color> a, Keyframe<Color> b)
+    {
+        if (isColorOverlayKeyframe(a) || isColorOverlayKeyframe(b))
+        {
+            return this.compare(this.resolveSingle(a), this.resolveSingle(b));
+        }
+
+        return this.compare(a.getValue(), b.getValue());
+    }
+
+    @Override
     public Color resolveSingle(Keyframe<Color> keyframe)
     {
         Color result = this.copy(keyframe.getValue());

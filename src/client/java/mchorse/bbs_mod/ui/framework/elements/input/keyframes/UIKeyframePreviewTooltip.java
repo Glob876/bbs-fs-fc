@@ -13,6 +13,7 @@ import mchorse.bbs_mod.graphics.window.Window;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.values.core.ValuePose;
+import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.input.UINumericInput;
 import mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs.KeyframeType;
@@ -26,6 +27,7 @@ import mchorse.bbs_mod.utils.Pair;
 import mchorse.bbs_mod.utils.colors.Color;
 import mchorse.bbs_mod.utils.colors.Colors;
 import mchorse.bbs_mod.utils.keyframes.Keyframe;
+import mchorse.bbs_mod.utils.keyframes.KeyframeChannel;
 import mchorse.bbs_mod.utils.keyframes.factories.IKeyframeFactory;
 import mchorse.bbs_mod.utils.keyframes.factories.KeyframeFactories;
 import mchorse.bbs_mod.utils.pose.Pose;
@@ -92,7 +94,11 @@ public class UIKeyframePreviewTooltip implements ITooltip
 
         if (factory == KeyframeFactories.COLOR)
         {
-            this.renderColor(context, (Color) value);
+            boolean disabledOverlay = keyframe.getParent() instanceof KeyframeChannel<?> channel
+                && TrackId.isColorOverlayChannel(channel.getId())
+                && !keyframe.isEnabled();
+
+            this.renderColor(context, (Color) value, disabledOverlay);
         }
         else if (factory == KeyframeFactories.LINK)
         {
@@ -162,21 +168,25 @@ public class UIKeyframePreviewTooltip implements ITooltip
 
     /* Per-type previews */
 
-    private void renderColor(UIContext context, Color color)
+    private void renderColor(UIContext context, Color color, boolean disabled)
     {
         FontRenderer font = context.batcher.getFont();
-        String label = color.stringify(true);
+        String label = disabled ? UIKeys.KEYFRAMES_COLOR_OVERLAY_DISABLED.get() : color.stringify(true);
         int w = Math.max(COLOR_SIZE, font.getWidth(label));
         int h = COLOR_SIZE + 4 + font.getHeight();
         Area area = this.start(context, w, h);
         int x = area.mx() - COLOR_SIZE / 2;
 
-        if (color.a < 1F)
+        if (disabled || color.a < 1F)
         {
             context.batcher.iconArea(Icons.CHECKBOARD, x, area.y, COLOR_SIZE, COLOR_SIZE);
         }
 
-        context.batcher.box(x, area.y, x + COLOR_SIZE, area.y + COLOR_SIZE, color.getARGBColor());
+        if (!disabled)
+        {
+            context.batcher.box(x, area.y, x + COLOR_SIZE, area.y + COLOR_SIZE, color.getARGBColor());
+        }
+
         context.batcher.textShadow(label, area.mx() - font.getWidth(label) / 2, area.ey() - font.getHeight(), Colors.WHITE);
     }
 

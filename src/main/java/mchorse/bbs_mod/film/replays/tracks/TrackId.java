@@ -293,6 +293,32 @@ public record TrackId(TrackKind kind, String formPath, String subject, String pr
         return track != null && track.kind() == kind ? track : null;
     }
 
+    /**
+     * Whether a channel id addresses a color overlay track (whole form or material level).
+     * Bone tracks are intentionally excluded.
+     */
+    public static boolean isColorOverlayChannel(String channelId)
+    {
+        TrackId track = parse(channelId);
+
+        if (track == null)
+        {
+            return false;
+        }
+
+        if (track.kind() == TrackKind.PROPERTY)
+        {
+            return MATERIAL_PROP_OVERLAY.equals(track.subject());
+        }
+
+        if (track.kind() == TrackKind.MATERIAL_PROP)
+        {
+            return MATERIAL_PROP_OVERLAY.equals(track.property());
+        }
+
+        return false;
+    }
+
     /** Length of the leading form-path run, including its trailing separator; 0 when the id starts with the track itself. */
     private static int formPathLength(String id)
     {

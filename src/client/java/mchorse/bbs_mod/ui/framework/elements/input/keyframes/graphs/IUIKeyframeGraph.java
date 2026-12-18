@@ -2,6 +2,7 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.graphs;
 
 import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.data.types.MapType;
+import mchorse.bbs_mod.film.replays.tracks.TrackId;
 import mchorse.bbs_mod.settings.values.IValueListener;
 import mchorse.bbs_mod.settings.values.base.BaseValueBasic;
 import mchorse.bbs_mod.ui.framework.UIContext;
@@ -330,6 +331,41 @@ public interface IUIKeyframeGraph
         for (UIKeyframeSheet sheet : this.getSheets())
         {
             sheet.setInterpolation(interpolation);
+        }
+    }
+
+    public default void setEnabled(boolean enabled, boolean fromEditor)
+    {
+        Keyframe selected = this.getSelected();
+
+        if (selected == null)
+        {
+            return;
+        }
+
+        Float tick = fromEditor ? this.getAutoKeyframeTick() : null;
+
+        for (UIKeyframeSheet sheet : this.getSheets())
+        {
+            if (!TrackId.isColorOverlayChannel(sheet.channel.getId()))
+            {
+                continue;
+            }
+
+            if (tick == null)
+            {
+                sheet.setEnabled(enabled);
+            }
+            else if (!sheet.selection.getSelected().isEmpty())
+            {
+                Keyframe target = sheet.ensureKeyframe(tick);
+
+                if (target != null)
+                {
+                    target.setEnabled(enabled, false);
+                    sheet.channel.postNotify(IValueListener.FLAG_UNMERGEABLE);
+                }
+            }
         }
     }
 

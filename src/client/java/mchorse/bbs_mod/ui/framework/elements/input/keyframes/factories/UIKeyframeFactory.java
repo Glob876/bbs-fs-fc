@@ -3,6 +3,8 @@ package mchorse.bbs_mod.ui.framework.elements.input.keyframes.factories;
 import mchorse.bbs_mod.BBSSettings;
 
 import mchorse.bbs_mod.camera.utils.TimeUtils;
+import mchorse.bbs_mod.film.replays.tracks.TrackId;
+import mchorse.bbs_mod.film.replays.tracks.TrackKind;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
@@ -85,6 +87,7 @@ public abstract class UIKeyframeFactory <T> extends UIElement
         register(KeyframeFactories.PARTICLE_SETTINGS, UIParticleSettingsKeyframeFactory::new);
 
         registerProperty("model", UIModelKeyframeFactory::new);
+        registerProperty(TrackId.MATERIAL_PROP_OVERLAY, UIColorOverlayKeyframeFactory::new);
     }
 
     public static <T> void register(IKeyframeFactory<T> clazz, IUIKeyframeFactoryFactory<T> factory)
@@ -136,7 +139,20 @@ public abstract class UIKeyframeFactory <T> extends UIElement
             return null;
         }
 
-        return PROPERTIES.get(StringUtils.fileName(sheet.channel.getId()));
+        String channelId = sheet.channel.getId();
+        IUIKeyframeFactoryFactory<T> factory = PROPERTIES.get(StringUtils.fileName(channelId));
+
+        if (factory == null)
+        {
+            TrackId track = TrackId.parse(channelId);
+
+            if (track != null && track.kind() == TrackKind.MATERIAL_PROP)
+            {
+                factory = PROPERTIES.get(track.property());
+            }
+        }
+
+        return factory;
     }
 
     public UIKeyframeFactory(Keyframe<T> keyframe, UIKeyframes editor)

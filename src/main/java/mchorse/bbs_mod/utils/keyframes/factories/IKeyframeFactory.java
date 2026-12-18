@@ -33,6 +33,15 @@ public interface IKeyframeFactory <T>
         return false;
     }
 
+    /**
+     * Value produced when a segment evaluates a single keyframe without interpolating
+     * between two distinct keys.
+     */
+    public default T resolveSingle(Keyframe<T> keyframe)
+    {
+        return this.copy(keyframe.getValue());
+    }
+
     public default T interpolate(Keyframe<T> preA, Keyframe<T> a, Keyframe<T> b, Keyframe<T> postB, IInterp interpolation, float x)
     {
         return this.interpolate(preA.getValue(), a.getValue(), b.getValue(), postB.getValue(), interpolation, x);

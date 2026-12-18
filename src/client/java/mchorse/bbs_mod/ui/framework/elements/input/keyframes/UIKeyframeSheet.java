@@ -392,6 +392,25 @@ public class UIKeyframeSheet
         this.channel.postNotify(IValueListener.FLAG_UNMERGEABLE);
     }
 
+    public void setEnabled(boolean enabled)
+    {
+        List<Keyframe> selected = this.selection.getSelected();
+
+        if (selected.isEmpty())
+        {
+            return;
+        }
+
+        this.channel.preNotify(IValueListener.FLAG_UNMERGEABLE);
+
+        for (Keyframe keyframe : selected)
+        {
+            keyframe.setEnabled(enabled, false);
+        }
+
+        this.channel.postNotify(IValueListener.FLAG_UNMERGEABLE);
+    }
+
     public void remove(Keyframe keyframe)
     {
         int index = this.channel.getKeyframes().indexOf(keyframe);

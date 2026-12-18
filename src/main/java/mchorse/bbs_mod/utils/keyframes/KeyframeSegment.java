@@ -97,7 +97,7 @@ public class KeyframeSegment <T>
 
         if (this.isSame())
         {
-            return factory.copy(this.a.getValue());
+            return factory.resolveSingle(this.a);
         }
 
         double duration = IInterp.context.duration;

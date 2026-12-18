@@ -997,6 +997,9 @@ public class UIKeys
     public static final IKey ITEM_STACK_CONTEXT_GIVE = L10n.lang("bbs.ui.item_stack.context.give");
     public static final IKey ITEM_STACK_CONTEXT_RESET = L10n.lang("bbs.ui.item_stack.context.reset");
     public static final IKey KEYFRAMES_CHANGE_COLOR = L10n.lang("bbs.ui.keyframes.change_color");
+    public static final IKey KEYFRAMES_COLOR_OVERLAY_ENABLED = L10n.lang("bbs.ui.keyframes.color_overlay.enabled");
+    public static final IKey KEYFRAMES_COLOR_OVERLAY_ENABLED_TOOLTIP = L10n.lang("bbs.ui.keyframes.color_overlay.enabled-tooltip");
+    public static final IKey KEYFRAMES_COLOR_OVERLAY_DISABLED = L10n.lang("bbs.ui.keyframes.color_overlay.disabled");
     public static final IKey KEYFRAMES_CONTEXT_ADJUST_VALUES = L10n.lang("bbs.ui.keyframes.context.adjust_values");
     public static final IKey KEYFRAMES_CONTEXT_ADJUST_VALUES_LEFT = L10n.lang("bbs.ui.keyframes.context.adjust_values_left");
     public static final IKey KEYFRAMES_CONTEXT_ADJUST_VALUES_RIGHT = L10n.lang("bbs.ui.keyframes.context.adjust_values_right");

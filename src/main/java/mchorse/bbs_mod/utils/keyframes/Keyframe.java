@@ -30,6 +30,8 @@ public class Keyframe <T> extends BaseValue
     private float duration;
     /** Displacement of the transition's midpoint from 0.5, in normalized time. */
     private float motionShift;
+    /** Whether the keyframe's effect is enabled (used by color overlay tracks). */
+    private boolean enabled = true;
     private final Interpolation interp = new Interpolation("interp", Interpolations.MAP);
 
     private final IKeyframeFactory<T> factory;
@@ -72,6 +74,7 @@ public class Keyframe <T> extends BaseValue
 
         hash = 31 * hash + Float.floatToIntBits(this.duration);
         hash = 31 * hash + Float.floatToIntBits(this.motionShift);
+        hash = 31 * hash + (this.enabled ? 1 : 0);
         hash = 31 * hash + Float.floatToIntBits(this.lx);
         hash = 31 * hash + Float.floatToIntBits(this.ly);
         hash = 31 * hash + Float.floatToIntBits(this.rx);
@@ -175,6 +178,30 @@ public class Keyframe <T> extends BaseValue
         if (dirty) this.postNotify();
     }
 
+    public boolean isEnabled()
+    {
+        return this.enabled;
+    }
+
+    public void setEnabled(boolean enabled)
+    {
+        this.setEnabled(enabled, true);
+    }
+
+    public void setEnabled(boolean enabled, boolean dirty)
+    {
+        if (this.enabled == enabled)
+        {
+            return;
+        }
+
+        if (dirty) this.preNotify();
+
+        this.enabled = enabled;
+
+        if (dirty) this.postNotify();
+    }
+
     public Interpolation getInterpolation()
     {
         return this.interp;
@@ -202,6 +229,7 @@ public class Keyframe <T> extends BaseValue
         this.tick = keyframe.tick;
         this.duration = keyframe.duration;
         this.motionShift = keyframe.motionShift;
+        this.enabled = keyframe.enabled;
         this.value = this.factory.copy(keyframe.value);
         this.interp.copy(keyframe.interp);
         this.style.copy(keyframe.style);
@@ -230,6 +258,7 @@ public class Keyframe <T> extends BaseValue
                 && this.ry == kf.ry
                 && this.duration == kf.duration
                 && this.motionShift == kf.motionShift
+                && this.enabled == kf.enabled
                 && Objects.equals(this.interp, kf.interp);
         }
 
@@ -246,6 +275,7 @@ public class Keyframe <T> extends BaseValue
 
         if (this.duration != 0F) data.putFloat("duration", this.duration);
         if (this.motionShift != 0F) data.putFloat("motion_shift", this.motionShift);
+        if (!this.enabled) data.putBool("enabled", false);
         if (this.interp.getInterp() != Interpolations.LINEAR) data.put("interp", this.interp.toData());
         if (this.lx != 5F) data.putFloat("lx", this.lx);
         if (this.ly != 0F) data.putFloat("ly", this.ly);
@@ -272,6 +302,7 @@ public class Keyframe <T> extends BaseValue
 
         if (map.has("tick")) this.tick = map.getFloat("tick");
         if (map.has("duration")) this.duration = map.getFloat("duration");
+        this.enabled = !map.has("enabled") || map.getBool("enabled");
         if (map.has("value")) this.value = this.factory.fromData(map.get("value"));
         if (map.has("interp")) this.interp.fromData(map.get("interp"));
         if (map.has("lx")) this.lx = map.getFloat("lx");

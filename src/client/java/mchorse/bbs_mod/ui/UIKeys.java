@@ -111,6 +111,14 @@ public class UIKeys
     public static final IKey CAMERA_PANELS_DETERMINISTIC = L10n.lang("bbs.ui.camera.panels.deterministic");
     public static final IKey CAMERA_PANELS_DETERMINISTIC_TOOLTIP = L10n.lang("bbs.ui.camera.panels.deterministic_tooltip");
     public static final IKey CAMERA_PANELS_DISTANCE = L10n.lang("bbs.ui.camera.panels.distance");
+    public static final IKey CAMERA_PANELS_DOF_BLUR_FOREGROUND = L10n.lang("bbs.ui.camera.panels.dof.blur_foreground");
+    public static final IKey CAMERA_PANELS_DOF_BLUR_SIZE = L10n.lang("bbs.ui.camera.panels.dof.blur_size");
+    public static final IKey CAMERA_PANELS_DOF_FADE_SIZE = L10n.lang("bbs.ui.camera.panels.dof.fade_size");
+    public static final IKey CAMERA_PANELS_DOF_FOCUS_DISTANCE = L10n.lang("bbs.ui.camera.panels.dof.focus_distance");
+    public static final IKey CAMERA_PANELS_DOF_PREVIEW = L10n.lang("bbs.ui.camera.panels.dof.preview");
+    public static final IKey CAMERA_PANELS_DOF_PREVIEW_TOOLTIP = L10n.lang("bbs.ui.camera.panels.dof.preview_tooltip");
+    public static final IKey CAMERA_PANELS_DOF_RANGE = L10n.lang("bbs.ui.camera.panels.dof.range");
+    public static final IKey CAMERA_PANELS_DOF_TARGET_TOOLTIP = L10n.lang("bbs.ui.camera.panels.dof.target_tooltip");
     public static final IKey CAMERA_PANELS_DOLLY_DISTANCE = L10n.lang("bbs.ui.camera.panels.dolly.distance");
     public static final IKey CAMERA_PANELS_DOLLY_PITCH = L10n.lang("bbs.ui.camera.panels.dolly.pitch");
     public static final IKey CAMERA_PANELS_DOLLY_REVERSE = L10n.lang("bbs.ui.camera.panels.dolly.reverse");

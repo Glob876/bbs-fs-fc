@@ -236,6 +236,7 @@ public class BBSSettings {
 	public static ValueBoolean interfaceGlow;
 	public static ValueBoolean interfaceBlur;
 	public static ValueInt interfaceBlurRadius;
+	public static ValueBoolean depthOfFieldPreview;
 
 	public static ValueBoolean shaderCurvesEnabled;
 	public static ValueBoolean translucencyQueue;
@@ -819,6 +820,7 @@ public class BBSSettings {
 		listModelPreview = builder.getBoolean("list_model_preview", true);
 		freezeModels = builder.getBoolean("freeze_models", false);
 		translucencyQueue = builder.getBoolean("translucency_queue", false);
+		depthOfFieldPreview = builder.getBoolean("dof_preview", false);
 		multiskinMultiThreaded = builder.getBoolean("multiskin_multithreaded", true);
 		frustumCulling = builder.getBoolean("frustum_culling", true);
 		profilerOverlay = builder.getBoolean("profiler_overlay", false);

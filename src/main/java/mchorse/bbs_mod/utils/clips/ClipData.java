@@ -26,4 +26,10 @@ public class ClipData
 
         return (T) o;
     }
+
+    @SuppressWarnings("unchecked")
+    public <T> T peek(String key)
+    {
+        return (T) this.map.get(key);
+    }
 }

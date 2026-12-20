@@ -10,6 +10,7 @@ import mchorse.bbs_mod.BBSSettings;
 import mchorse.bbs_mod.blocks.entities.ModelBlockEntity;
 import mchorse.bbs_mod.camera.clips.CameraClipContext;
 import mchorse.bbs_mod.camera.clips.misc.CurveClip;
+import mchorse.bbs_mod.camera.clips.misc.DofClip;
 import mchorse.bbs_mod.camera.controller.CameraWorkCameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.api.events.ModelBlockEntityUpdateCallback;
@@ -24,6 +25,7 @@ import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.film.FrameOverlays;
 import mchorse.bbs_mod.ui.film.UIFilmPanel;
+import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.framework.UIBaseMenu;
 import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.ui.framework.elements.utils.Batcher2D;
@@ -415,6 +417,8 @@ public class BBSRendering
     public static void onWorldRenderEnd()
     {
         MinecraftClient mc = MinecraftClient.getInstance();
+
+        DepthOfFieldRenderer.apply(getDofState());
 
         if (BBSModClient.getCameraController().getCurrent() instanceof PlayCameraController controller)
         {
@@ -905,6 +909,56 @@ public class BBSRendering
     public static Integer getChromaSkyColorArgb()
     {
         return getCurveValue(CurveClip.CHROMA_SKY_COLOR, CurveClip::getColorValues);
+    }
+
+    /** Camera work takes priority; films played without a camera supply missing values. */
+    private static DofClip.DofState getDofState()
+    {
+        if (BBSModClient.getCameraController().getCurrent() instanceof CameraWorkCameraController controller)
+        {
+            DofClip.DofState state = DofClip.peekState(controller.getContext());
+
+            if (state != null && state.active)
+            {
+                return state;
+            }
+        }
+
+        UIBaseMenu currentMenu = UIScreen.getCurrentMenu();
+
+        if (currentMenu instanceof UIDashboard dashboard && dashboard.getPanels().panel instanceof UIFilmPanel panel)
+        {
+            boolean recordingVideo = BBSModClient.getVideoRecorder().isRecording();
+            boolean inCameraView = panel.getController().getPovMode() == UIFilmController.CAMERA_MODE_CAMERA;
+
+            if (recordingVideo || inCameraView)
+            {
+                DofClip.DofState state = DofClip.peekState(panel.getRunner().getContext());
+
+                if (state != null && state.active)
+                {
+                    return state;
+                }
+            }
+        }
+
+        if (BBSModClient.getFilms() != null)
+        {
+            for (BaseFilmController controller : BBSModClient.getFilms().getControllers())
+            {
+                if (controller instanceof WorldFilmController worldFilm)
+                {
+                    DofClip.DofState state = DofClip.peekState(worldFilm.getContext());
+
+                    if (state != null && state.active)
+                    {
+                        return state;
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     /** Camera work takes priority; films played without a camera supply missing values. */

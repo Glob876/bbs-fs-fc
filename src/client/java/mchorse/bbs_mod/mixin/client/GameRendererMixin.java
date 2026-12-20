@@ -7,6 +7,7 @@ import mchorse.bbs_mod.camera.controller.CameraController;
 import mchorse.bbs_mod.camera.controller.ICameraController;
 import mchorse.bbs_mod.camera.controller.PlayCameraController;
 import mchorse.bbs_mod.client.BBSRendering;
+import mchorse.bbs_mod.client.DepthOfFieldRenderer;
 import mchorse.bbs_mod.client.PixelArt;
 import mchorse.bbs_mod.items.GunZoom;
 import net.minecraft.client.MinecraftClient;
@@ -155,6 +156,8 @@ public class GameRendererMixin
     private Matrix4f onRenderProjection(Matrix4f projection)
     {
         Matrix4f ortho = BBSRendering.getOrthoProjection((GameRenderer) (Object) this, projection, 0F);
+
+        DepthOfFieldRenderer.captureProjection(ortho);
 
         if (ortho != projection)
         {

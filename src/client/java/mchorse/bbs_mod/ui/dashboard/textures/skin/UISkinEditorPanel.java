@@ -23,13 +23,18 @@ import mchorse.bbs_mod.ui.dashboard.textures.skin.SkinModelDefinition.SkinLayerT
 import mchorse.bbs_mod.ui.framework.UIContext;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.UIScrollView;
+import mchorse.bbs_mod.ui.framework.elements.UISection;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.buttons.UIChoiceButton;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIIcon;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIToggle;
+import mchorse.bbs_mod.ui.framework.elements.input.UISliderTrackpad;
 import mchorse.bbs_mod.ui.framework.elements.input.UITrackpad;
 import mchorse.bbs_mod.ui.framework.elements.utils.FontRenderer;
+import mchorse.bbs_mod.ui.framework.elements.utils.UILabel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UISplitter;
 import mchorse.bbs_mod.ui.utils.Area;
+import mchorse.bbs_mod.ui.utils.UI;
 import mchorse.bbs_mod.ui.utils.UIConstants;
 import mchorse.bbs_mod.ui.utils.UIStrip;
 import mchorse.bbs_mod.ui.utils.icons.Icon;
@@ -44,11 +49,15 @@ import org.lwjgl.glfw.GLFW;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Full 3D Minecraft skin editor modeled after SkinBench's layout, implemented with BBS's
- * native widgets, surface ladder, accent highlights, and icon atlas.
+ * 3D Minecraft skin editor styled and laid out after {@code UITexturePainter}:
+ * left collapsible 2D UV panel, central 3D viewport, right column with scrollable
+ * color/tool options above the body-parts list (mirroring layers), and a 20px tool
+ * strip along the far right edge.
  */
 public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Host, UISkinUvEditor.Host
 {
@@ -62,11 +71,15 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
     private static final int TOP_BAR_H = 20;
     private static final int STATUS_BAR_H = 16;
     private static final int TOOL_RAIL_W = 20;
-    private static final int VIEWPORT_BAR_H = 20;
-    private static final int MIN_OUTLINER_W = 115;
-    private static final int MAX_OUTLINER_W = 220;
-    private static final int MIN_RIGHT_W = 165;
-    private static final int MAX_RIGHT_W = 360;
+    private static final int PANEL_HEADER_H = 20;
+    private static final int UV_TOOLBAR_H = 18;
+    private static final int MIN_UV_W = 140;
+    private static final int MAX_UV_W = 420;
+    private static final int MIN_OPTIONS_W = 155;
+    private static final int MAX_OPTIONS_W = 320;
+    private static final float OPTIONS_HEIGHT_FRACTION = 0.62F;
+
+    private static final Map<String, Boolean> SECTION_FOLDS = new HashMap<>();
 
     private final Link link;
     private final SkinCanvas canvas;
@@ -90,56 +103,63 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
     private String statusMessage = "";
     private long statusExpireMs = 0L;
 
-    /* Layout regions */
-    private final UIStrip topBar;
-    private final UIScrollView toolRail;
-    private final UIElement outlinerPanel;
-    private final UIScrollView outlinerList;
-    private final UISplitter outlinerSplitter;
-
-    private final UIElement centerPanel;
-    private final UIStrip viewportBar;
-    private final UISkinViewport3D viewport3D;
-
-    private final UIElement rightPanel;
-    private final UISplitter rightSplitter;
-    private final UISkinColorPanel colorPanel;
+    /* Layout regions (matching UITexturePainter) */
+    private final UIElement topBar;
     private final UIElement uvSection;
+    private final UILabel uvHeader;
     private final UIStrip uvToolbar;
     private final UISkinUvEditor uvEditor;
+    private final UISplitter uvSplitter;
+
+    private final UIElement centerPanel;
+    private final UISkinViewport3D viewport3D;
+
+    private final UIElement optionsHost;
+    private final UISplitter optionsSplitter;
+    private final UIScrollView options;
+    private final UISkinColorPanel colorPanel;
+    private final UISection toolOptionsSection;
+
+    private final UIElement outlinerPanel;
+    private final UILabel outlinerHeader;
+    private final UIScrollView outlinerList;
+    private final UIElement outlinerControls;
+
+    private final UIScrollView toolRail;
 
     /* Top bar controls */
     private UIIcon saveBtn;
     private UIIcon undoBtn;
     private UIIcon redoBtn;
-    private UITrackpad sizeTrackpad;
-    private UITrackpad opacityTrackpad;
-    private UIIcon shapeSquareBtn;
-    private UIIcon shapeCircleBtn;
-    private UIButton bucketModeBtn;
-    private UITrackpad bucketTolTrackpad;
-    private UIButton rectFillBtn;
-    private UIButton shadeModeBtn;
-    private UITrackpad shadeStrengthTrackpad;
-    private UIIcon mirrorBtn;
-    private UIIcon lockFaceBtn;
-    private UIToggle overwriteAlphaToggle;
-    private UIButton viewSplitBtn;
-    private UIButton view3dBtn;
-    private UIButton view2dBtn;
-
-    /* Viewport toolbar controls */
-    private UIButton modelClassicBtn;
-    private UIButton modelSlimBtn;
-    private UIButton poseStandBtn;
-    private UIButton poseWalkBtn;
-    private UIButton poseTPoseBtn;
+    private UIChoiceButton<ViewMode> viewModeChoice;
+    private UIChoiceButton<ModelType> modelTypeChoice;
+    private UIChoiceButton<Pose> poseChoice;
     private UIIcon vpOverlayBtn;
     private UIIcon vpPixelGridBtn;
     private UIIcon vpFloorGridBtn;
     private UIIcon vpResetCamBtn;
 
-    /* Outliner header controls */
+    /* Tool option controls (in right options column) */
+    private UIElement sizeRow;
+    private UITrackpad sizeTrackpad;
+    private UIElement shapeRow;
+    private UIChoiceButton<BrushShape> brushShapeChoice;
+    private UIElement opacityRow;
+    private UISliderTrackpad opacitySlider;
+    private UIElement bucketModeRow;
+    private UIChoiceButton<BucketMode> bucketModeChoice;
+    private UIElement bucketTolRow;
+    private UITrackpad bucketTolTrackpad;
+    private UIToggle rectFillToggle;
+    private UIElement shadeModeRow;
+    private UIChoiceButton<ShadeMode> shadeModeChoice;
+    private UIElement shadeStrengthRow;
+    private UITrackpad shadeStrengthTrackpad;
+    private UIToggle mirrorToggle;
+    private UIToggle lockFaceToggle;
+    private UIToggle overwriteAlphaToggle;
+
+    /* Outliner controls */
     private UIIcon outlinerOverlayBtn;
     private UIButton outlinerAllBtn;
 
@@ -219,54 +239,69 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
 
         Arrays.fill(this.visibility, true);
 
-        this.topBar = new UIStrip(TOP_BAR_H);
-        this.toolRail = new UIScrollView();
-        this.outlinerPanel = new UIElement();
-        this.outlinerList = new UIScrollView();
-        this.centerPanel = new UIElement();
-        this.viewportBar = new UIStrip(VIEWPORT_BAR_H);
-        this.viewport3D = new UISkinViewport3D(this);
-        this.rightPanel = new UIElement();
-        this.colorPanel = new UISkinColorPanel();
+        this.topBar = new UIElement();
         this.uvSection = new UIElement();
-        this.uvToolbar = new UIStrip(18);
+        this.uvHeader = UI.label(UIKeys.SKIN_EDITOR_PANEL_UV).background();
+        this.uvHeader.labelAnchor(0.5F, 0.5F);
+        this.uvToolbar = new UIStrip(UV_TOOLBAR_H);
         this.uvEditor = new UISkinUvEditor(this);
 
-        this.outlinerSplitter = UISplitter.pixels("skin_editor.outliner", 146, MIN_OUTLINER_W, MAX_OUTLINER_W);
-        this.rightSplitter = UISplitter.pixels("skin_editor.right", 215, MIN_RIGHT_W, MAX_RIGHT_W);
+        this.centerPanel = new UIElement();
+        this.viewport3D = new UISkinViewport3D(this);
+
+        this.optionsHost = new UIElement();
+        this.options = UI.scrollView(UIConstants.MARGIN, UIConstants.SCROLL_PADDING);
+        this.options.scroll.cancelScrolling();
+        this.colorPanel = new UISkinColorPanel();
+        this.toolOptionsSection = new UISection(UIKeys.TEXTURES_TOOLS_BRUSH).remember(SECTION_FOLDS, "tool_options", true);
+
+        this.outlinerPanel = new UIElement();
+        this.outlinerHeader = UI.label(UIKeys.SKIN_EDITOR_PANEL_BODY_PARTS).background();
+        this.outlinerHeader.labelAnchor(0.5F, 0.5F);
+        this.outlinerList = UI.scrollView(UIConstants.MARGIN, 2);
+        this.outlinerControls = new UIElement();
+
+        this.toolRail = new UIScrollView();
+
+        this.uvSplitter = UISplitter.pixels("skin_editor.uv", 220, MIN_UV_W, MAX_UV_W);
+        this.optionsSplitter = UISplitter.pixels("skin_editor.options", 200, MIN_OPTIONS_W, MAX_OPTIONS_W);
 
         this.buildTopBar();
-        this.buildToolRail();
-        this.buildOutliner();
+        this.buildUvPanel();
         this.buildCenterPanel();
-        this.buildRightPanel();
+        this.buildOptionsHost();
+        this.buildOutliner();
+        this.buildToolRail();
 
         this.topBar.relative(this).xy(0, 0).w(1F).h(TOP_BAR_H);
-        this.toolRail.relative(this).xy(0, TOP_BAR_H).w(TOOL_RAIL_W).h(1F, -TOP_BAR_H - STATUS_BAR_H);
-        this.outlinerPanel.relative(this).xy(TOOL_RAIL_W, TOP_BAR_H).w(this.outlinerSplitter.getPixels()).h(1F, -TOP_BAR_H - STATUS_BAR_H);
-        this.rightPanel.relative(this).x(1F).y(TOP_BAR_H).w(this.rightSplitter.getPixels()).h(1F, -TOP_BAR_H - STATUS_BAR_H).anchorX(1F);
-        this.centerPanel.relative(this.outlinerPanel).x(1F, 1).y(0).wTo(this.rightPanel.area, 0F, -1).h(1F);
-        this.viewportBar.relative(this.centerPanel).xy(0, 0).w(1F).h(VIEWPORT_BAR_H);
-        this.viewport3D.relative(this.centerPanel).xy(0, VIEWPORT_BAR_H).w(1F).h(1F, -VIEWPORT_BAR_H);
-        this.colorPanel.relative(this.rightPanel).xy(0, 0).w(1F).h(200);
-        this.uvSection.relative(this.rightPanel).xy(0, 214).w(1F).h(1F, -214);
-        this.uvToolbar.relative(this.uvSection).xy(4, 0).w(1F, -8).h(18);
-        this.uvEditor.relative(this.uvSection).xy(0, 20).w(1F).h(1F, -20);
+        this.toolRail.relative(this).x(1F).y(TOP_BAR_H).w(TOOL_RAIL_W).h(1F, -TOP_BAR_H - STATUS_BAR_H).anchorX(1F);
+        this.optionsHost.relative(this).x(1F, -TOOL_RAIL_W).y(TOP_BAR_H).w(this.optionsSplitter.getPixels()).h(1F, -TOP_BAR_H - STATUS_BAR_H).anchorX(1F);
+        this.uvSection.relative(this).xy(0, TOP_BAR_H).w(this.uvSplitter.getPixels()).h(1F, -TOP_BAR_H - STATUS_BAR_H);
+        this.centerPanel.relative(this.uvSection).x(1F).y(0).wTo(this.optionsHost.area, 0F).h(1F);
 
-        this.outlinerSplitter.measure(this.outlinerPanel, this).onChange(this::relayout);
-        this.rightSplitter.measure(this.rightPanel, this).fromEnd().onChange(this::relayout);
-        this.outlinerSplitter.relative(this.outlinerPanel).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
-        this.rightSplitter.relative(this.rightPanel).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+        this.uvHeader.relative(this.uvSection).xy(0, 0).w(1F).h(PANEL_HEADER_H);
+        this.uvToolbar.relative(this.uvSection).xy(UIConstants.MARGIN, PANEL_HEADER_H).w(1F, -UIConstants.MARGIN * 2).h(UV_TOOLBAR_H);
+        this.uvEditor.relative(this.uvSection).xy(0, PANEL_HEADER_H + UV_TOOLBAR_H).w(1F).h(1F, -(PANEL_HEADER_H + UV_TOOLBAR_H));
 
-        /* rightPanel must precede centerPanel because centerPanel sizes itself to rightPanel.area. */
+        this.viewport3D.relative(this.centerPanel).xy(0, 0).w(1F).h(1F);
+
+        this.options.relative(this.optionsHost).xy(0, 0).w(1F).h(OPTIONS_HEIGHT_FRACTION);
+        this.outlinerPanel.relative(this.optionsHost).xy(0, OPTIONS_HEIGHT_FRACTION).w(1F).h(1F - OPTIONS_HEIGHT_FRACTION);
+
+        this.uvSplitter.measure(this.uvSection, this).onChange(this::relayout);
+        this.optionsSplitter.measure(this.optionsHost, this).fromEnd().onChange(this::relayout);
+        this.uvSplitter.relative(this.uvSection).x(1F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+        this.optionsSplitter.relative(this.optionsHost).x(0F).y(0.5F).w(6).h(40).anchor(0.5F, 0.5F);
+
+        /* uvSection and optionsHost must precede centerPanel because centerPanel sizes itself between them. */
         this.add(
             this.topBar,
             this.toolRail,
-            this.outlinerPanel,
-            this.rightPanel,
+            this.optionsHost,
+            this.uvSection,
             this.centerPanel,
-            this.outlinerSplitter,
-            this.rightSplitter
+            this.uvSplitter,
+            this.optionsSplitter
         );
 
         this.registerShortcuts();
@@ -303,296 +338,93 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
 
     private void buildTopBar()
     {
+        this.topBar.row(2).height(TOP_BAR_H - 2).padding(1);
+
         this.saveBtn = new UIIcon(() -> this.canvas.isDirty() ? Icons.SAVE : Icons.SAVED, (b) -> this.saveTexture());
+        this.saveBtn.wh(18, 18);
         this.saveBtn.tooltip(UIKeys.TEXTURES_SAVE_TOOLTIP, Direction.BOTTOM);
 
         this.undoBtn = new UIIcon(Icons.UNDO, (b) -> this.undo());
+        this.undoBtn.wh(18, 18);
         this.undoBtn.tooltip(UIKeys.SKIN_EDITOR_UNDO, Direction.BOTTOM);
 
         this.redoBtn = new UIIcon(Icons.REDO, (b) -> this.redo());
+        this.redoBtn.wh(18, 18);
         this.redoBtn.tooltip(UIKeys.SKIN_EDITOR_REDO, Direction.BOTTOM);
 
-        this.sizeTrackpad = new UITrackpad((v) -> this.settings.brushSize = MathUtils.clamp(v.intValue(), 1, 8));
-        this.sizeTrackpad.integer().limit(1, 8, true);
-        this.sizeTrackpad.setValue(this.settings.brushSize);
-        this.sizeTrackpad.w(40);
-        this.sizeTrackpad.tooltip(UIKeys.TEXTURES_BRUSH_SIZE, Direction.BOTTOM);
+        this.viewModeChoice = new UIChoiceButton<>(
+            Arrays.asList(ViewMode.values()),
+            (mode) -> switch (mode)
+            {
+                case SPLIT -> Icons.LAYOUT;
+                case ONLY_3D -> Icons.SPHERE;
+                case ONLY_2D -> Icons.IMAGE;
+            },
+            (mode) -> switch (mode)
+            {
+                case SPLIT -> IKey.constant("2D+3D");
+                case ONLY_3D -> IKey.constant("3D");
+                case ONLY_2D -> IKey.constant("2D");
+            }
+        );
+        this.viewModeChoice.setValue(this.viewMode).callback(this::applyViewMode);
+        this.viewModeChoice.w(74).h(18);
 
-        this.shapeSquareBtn = new UIIcon(Icons.SQUARE, (b) -> this.settings.brushShape = BrushShape.SQUARE);
-        this.shapeSquareBtn.highlight(() -> this.settings.brushShape == BrushShape.SQUARE, Direction.BOTTOM);
-        this.shapeSquareBtn.tooltip(UIKeys.SKIN_EDITOR_SHAPE_SQUARE, Direction.BOTTOM);
+        this.modelTypeChoice = new UIChoiceButton<>(
+            Arrays.asList(ModelType.values()),
+            (type) -> Icons.USER,
+            (type) -> IKey.constant(type == ModelType.SLIM ? "Slim" : "Classic")
+        );
+        this.modelTypeChoice.setValue(this.canvas.getModelType()).callback(this.canvas::setModelType);
+        this.modelTypeChoice.w(74).h(18);
 
-        this.shapeCircleBtn = new UIIcon(Icons.CIRCLE, (b) -> this.settings.brushShape = BrushShape.CIRCLE);
-        this.shapeCircleBtn.highlight(() -> this.settings.brushShape == BrushShape.CIRCLE, Direction.BOTTOM);
-        this.shapeCircleBtn.tooltip(UIKeys.SKIN_EDITOR_SHAPE_CIRCLE, Direction.BOTTOM);
+        this.poseChoice = new UIChoiceButton<>(
+            Arrays.asList(Pose.values()),
+            (p) -> Icons.POSE,
+            (p) -> switch (p)
+            {
+                case STAND -> UIKeys.SKIN_EDITOR_POSE_STAND;
+                case WALK -> UIKeys.SKIN_EDITOR_POSE_WALK;
+                case T_POSE -> UIKeys.SKIN_EDITOR_POSE_TPOSE;
+            }
+        );
+        this.poseChoice.setValue(this.pose).callback((p) -> this.pose = p);
+        this.poseChoice.w(82).h(18);
 
-        this.opacityTrackpad = new UITrackpad((v) -> this.settings.opacity = MathUtils.clamp(v.intValue(), 0, 100));
-        this.opacityTrackpad.integer().limit(0, 100, true);
-        this.opacityTrackpad.setValue(this.settings.opacity);
-        this.opacityTrackpad.w(44);
-        this.opacityTrackpad.tooltip(UIKeys.SKIN_EDITOR_OPACITY, Direction.BOTTOM);
+        this.vpOverlayBtn = new UIIcon(Icons.LAYOUT, (b) -> this.toggleAllOverlay());
+        this.vpOverlayBtn.wh(18, 18);
+        this.vpOverlayBtn.highlight(this::anyOverlayVisible, Direction.BOTTOM);
+        this.vpOverlayBtn.tooltip(UIKeys.SKIN_EDITOR_TOGGLE_OVERLAY, Direction.BOTTOM);
 
-        this.bucketModeBtn = new UIButton(this.settings.bucketMode.getLabelKey(), (b) ->
-        {
-            BucketMode[] modes = BucketMode.values();
-            int next = (this.settings.bucketMode.ordinal() + 1) % modes.length;
+        this.vpPixelGridBtn = new UIIcon(Icons.CHECKBOARD, (b) -> this.show3dPixelGrid = !this.show3dPixelGrid);
+        this.vpPixelGridBtn.wh(18, 18);
+        this.vpPixelGridBtn.highlight(() -> this.show3dPixelGrid, Direction.BOTTOM);
+        this.vpPixelGridBtn.tooltip(UIKeys.SKIN_EDITOR_PIXEL_GRID, Direction.BOTTOM);
 
-            this.settings.bucketMode = modes[next];
-            b.label = this.settings.bucketMode.getLabelKey();
-        });
-        this.bucketModeBtn.w(68);
-        this.bucketModeBtn.tooltip(UIKeys.SKIN_EDITOR_BUCKET_MODE, Direction.BOTTOM);
+        this.vpFloorGridBtn = new UIIcon(Icons.MAZE, (b) -> this.showFloorGrid = !this.showFloorGrid);
+        this.vpFloorGridBtn.wh(18, 18);
+        this.vpFloorGridBtn.highlight(() -> this.showFloorGrid, Direction.BOTTOM);
+        this.vpFloorGridBtn.tooltip(UIKeys.SKIN_EDITOR_FLOOR_GRID, Direction.BOTTOM);
 
-        this.bucketTolTrackpad = new UITrackpad((v) -> this.settings.bucketTolerance = MathUtils.clamp(v.intValue(), 0, 64));
-        this.bucketTolTrackpad.integer().limit(0, 64, true);
-        this.bucketTolTrackpad.setValue(this.settings.bucketTolerance);
-        this.bucketTolTrackpad.w(42);
-        this.bucketTolTrackpad.tooltip(UIKeys.SKIN_EDITOR_BUCKET_TOLERANCE, Direction.BOTTOM);
-
-        this.rectFillBtn = new UIButton(UIKeys.SKIN_EDITOR_RECT_FILLED, (b) ->
-        {
-            this.settings.rectFilled = !this.settings.rectFilled;
-            b.label = this.settings.rectFilled ? UIKeys.SKIN_EDITOR_RECT_FILLED : UIKeys.SKIN_EDITOR_RECT_OUTLINE;
-        });
-        this.rectFillBtn.w(64);
-
-        this.shadeModeBtn = new UIButton(this.settings.shadeMode.getLabelKey(), (b) ->
-        {
-            ShadeMode[] modes = ShadeMode.values();
-            int next = (this.settings.shadeMode.ordinal() + 1) % modes.length;
-
-            this.settings.shadeMode = modes[next];
-            b.label = this.settings.shadeMode.getLabelKey();
-        });
-        this.shadeModeBtn.w(68);
-
-        this.shadeStrengthTrackpad = new UITrackpad((v) -> this.settings.shadeStrength = MathUtils.clamp(v.intValue(), 1, 64));
-        this.shadeStrengthTrackpad.integer().limit(1, 64, true);
-        this.shadeStrengthTrackpad.setValue(this.settings.shadeStrength);
-        this.shadeStrengthTrackpad.w(42);
-        this.shadeStrengthTrackpad.tooltip(UIKeys.SKIN_EDITOR_SHADE_STRENGTH, Direction.BOTTOM);
-
-        this.mirrorBtn = new UIIcon(Icons.FLIP_HORIZONTAL, (b) -> this.settings.mirrorX = !this.settings.mirrorX);
-        this.mirrorBtn.highlight(() -> this.settings.mirrorX, Direction.BOTTOM);
-        this.mirrorBtn.tooltip(UIKeys.SKIN_EDITOR_MIRROR_X, Direction.BOTTOM);
-
-        this.lockFaceBtn = new UIIcon(() -> this.settings.lockFace ? Icons.LOCKED : Icons.UNLOCKED, (b) -> this.settings.lockFace = !this.settings.lockFace);
-        this.lockFaceBtn.highlight(() -> this.settings.lockFace, Direction.BOTTOM);
-        this.lockFaceBtn.tooltip(UIKeys.SKIN_EDITOR_LOCK_FACE, Direction.BOTTOM);
-
-        this.overwriteAlphaToggle = new UIToggle(UIKeys.SKIN_EDITOR_OVERWRITE_ALPHA, this.settings.overwriteAlpha, (b) -> this.settings.overwriteAlpha = b.getValue());
-        this.overwriteAlphaToggle.h(TOP_BAR_H);
-
-        this.viewSplitBtn = this.createSegmentButton(IKey.constant("2D+3D"), 42, () -> this.viewMode == ViewMode.SPLIT, () -> this.applyViewMode(ViewMode.SPLIT));
-        this.view3dBtn = this.createSegmentButton(IKey.constant("3D"), 26, () -> this.viewMode == ViewMode.ONLY_3D, () -> this.applyViewMode(ViewMode.ONLY_3D));
-        this.view2dBtn = this.createSegmentButton(IKey.constant("2D"), 26, () -> this.viewMode == ViewMode.ONLY_2D, () -> this.applyViewMode(ViewMode.ONLY_2D));
+        this.vpResetCamBtn = new UIIcon(Icons.REFRESH, (b) -> this.viewport3D.resetCamera());
+        this.vpResetCamBtn.wh(18, 18);
+        this.vpResetCamBtn.tooltip(UIKeys.SKIN_EDITOR_RESET_CAMERA, Direction.BOTTOM);
 
         this.topBar.add(
             this.saveBtn,
             this.undoBtn,
             this.redoBtn,
-            this.sizeTrackpad,
-            this.shapeSquareBtn,
-            this.shapeCircleBtn,
-            this.opacityTrackpad,
-            this.bucketModeBtn,
-            this.bucketTolTrackpad,
-            this.rectFillBtn,
-            this.shadeModeBtn,
-            this.shadeStrengthTrackpad,
-            this.mirrorBtn,
-            this.lockFaceBtn,
-            this.overwriteAlphaToggle,
-            this.viewSplitBtn,
-            this.view3dBtn,
-            this.view2dBtn
-        );
-    }
-
-    private UIButton createSegmentButton(IKey label, int width, java.util.function.BooleanSupplier active, Runnable onClick)
-    {
-        UIButton button = new UIButton(label, (b) -> onClick.run())
-        {
-            @Override
-            public void render(UIContext context)
-            {
-                super.render(context);
-
-                if (active.getAsBoolean())
-                {
-                    context.batcher.highlight(this.area, Direction.BOTTOM);
-                }
-            }
-        };
-
-        button.w(width);
-
-        return button;
-    }
-
-    private void buildToolRail()
-    {
-        this.toolRail.scroll.cancelScrolling().noScrollbar();
-        this.toolRail.column(0).scroll().vertical();
-
-        this.toolRail.add(
-            this.createToolIcon(Icons.BRUSH, PaintTool.BRUSH, "B"),
-            this.createToolIcon(Icons.ERASER, PaintTool.ERASER, "E"),
-            this.createToolIcon(Icons.BUCKET, PaintTool.BUCKET, "F"),
-            this.createToolIcon(Icons.LINE, PaintTool.LINE, "L"),
-            this.createToolIcon(Icons.SQUARE, PaintTool.RECTANGLE, "U"),
-            this.createToolIcon(Icons.SPRAY, PaintTool.SHADE, "D"),
-            this.createToolIcon(Icons.EYEDROPPER, PaintTool.EYEDROPPER, "I"),
-            this.createToolIcon(Icons.OUTLINE, PaintTool.SELECTION, "M")
-        );
-    }
-
-    private UIIcon createToolIcon(Icon icon, PaintTool tool, String hotkey)
-    {
-        UIIcon button = new UIIcon(icon, (b) -> this.selectTool(tool));
-
-        button.highlight(() -> this.getEffectiveTool() == tool, Direction.LEFT);
-        button.tooltip(IKey.constant(tool.getLabelKey().get() + " (" + hotkey + ")"), Direction.RIGHT);
-
-        return button;
-    }
-
-    private void buildOutliner()
-    {
-        this.outlinerOverlayBtn = new UIIcon(Icons.LAYOUT, (b) -> this.toggleAllOverlay());
-        this.outlinerOverlayBtn.highlight(this::anyOverlayVisible, Direction.BOTTOM);
-        this.outlinerOverlayBtn.tooltip(UIKeys.SKIN_EDITOR_TOGGLE_OVERLAY, Direction.BOTTOM);
-        this.outlinerOverlayBtn.relative(this.outlinerPanel).x(1F, -54).y(2).wh(16, 16);
-
-        this.outlinerAllBtn = new UIButton(UIKeys.SKIN_EDITOR_ALL_PARTS, (b) -> this.showAllParts());
-        this.outlinerAllBtn.tooltip(UIKeys.SKIN_EDITOR_ALL_PARTS_TOOLTIP, Direction.BOTTOM);
-        this.outlinerAllBtn.relative(this.outlinerPanel).x(1F, -36).y(2).wh(34, 16);
-
-        this.outlinerList.scroll.cancelScrolling();
-        this.outlinerList.column(1).stretch().vertical().scroll().height(16).padding(2);
-        this.outlinerList.relative(this.outlinerPanel).xy(0, 20).w(1F).h(1F, -20);
-
-        BoxId[][] pairs = new BoxId[][] {
-            {BoxId.HEAD, BoxId.HAT},
-            {BoxId.TORSO, BoxId.JACKET},
-            {BoxId.RIGHT_ARM, BoxId.RIGHT_SLEEVE},
-            {BoxId.LEFT_ARM, BoxId.LEFT_SLEEVE},
-            {BoxId.RIGHT_LEG, BoxId.RIGHT_PANT},
-            {BoxId.LEFT_LEG, BoxId.LEFT_PANT}
-        };
-
-        for (BoxId[] pair : pairs)
-        {
-            this.outlinerList.add(this.createOutlinerRow(pair[0], false));
-            this.outlinerList.add(this.createOutlinerRow(pair[1], true));
-        }
-
-        this.outlinerPanel.add(this.outlinerOverlayBtn, this.outlinerAllBtn, this.outlinerList);
-    }
-
-    private UIElement createOutlinerRow(BoxId boxId, boolean isOverlay)
-    {
-        UIElement row = new UIElement()
-        {
-            @Override
-            public void render(UIContext context)
-            {
-                boolean hovered = this.area.isInside(context);
-                boolean isolated = UISkinEditorPanel.this.isolatedBox == boxId;
-
-                if (isolated)
-                {
-                    this.area.render(context.batcher, BBSSettings.accentOverlay(0x36));
-                }
-                else if (hovered)
-                {
-                    this.area.render(context.batcher, 0x1AFFFFFF);
-                }
-
-                boolean visible = UISkinEditorPanel.this.visibility[boxId.index];
-                int textColor = !visible ? Colors.GRAY : (isOverlay ? BBSSettings.primaryColor(0xFF) : Colors.WHITE);
-                int textX = this.area.x + (isOverlay ? 12 : 4);
-                String prefix = isOverlay ? "\u2022 " : "";
-
-                context.batcher.textShadow(prefix + boxId.getLabelKey().get(), textX, this.area.y + 4, textColor);
-
-                super.render(context);
-            }
-        };
-
-        row.h(16);
-
-        UIIcon isolateBtn = new UIIcon(Icons.LOOKING, (b) -> this.toggleIsolate(boxId));
-        isolateBtn.wh(16, 16);
-        isolateBtn.highlight(() -> this.isolatedBox == boxId, Direction.RIGHT);
-        isolateBtn.tooltip(UIKeys.SKIN_EDITOR_ISOLATE, Direction.TOP);
-        isolateBtn.relative(row).x(1F, -32).y(0);
-
-        UIIcon eyeBtn = new UIIcon(() -> this.visibility[boxId.index] ? Icons.VISIBLE : Icons.INVISIBLE, (b) ->
-        {
-            this.isolatedBox = null;
-            this.savedVisibilityBeforeIsolate = null;
-            this.visibility[boxId.index] = !this.visibility[boxId.index];
-        });
-        eyeBtn.wh(16, 16);
-        eyeBtn.tooltip(UIKeys.SKIN_EDITOR_TOGGLE_VISIBILITY, Direction.TOP);
-        eyeBtn.relative(row).x(1F, -16).y(0);
-
-        row.add(isolateBtn, eyeBtn);
-
-        return row;
-    }
-
-    private void buildCenterPanel()
-    {
-        this.modelClassicBtn = this.createSegmentButton(IKey.constant("Classic"), 48,
-            () -> this.canvas.getModelType() == ModelType.CLASSIC,
-            () -> this.canvas.setModelType(ModelType.CLASSIC));
-        this.modelSlimBtn = this.createSegmentButton(IKey.constant("Slim"), 36,
-            () -> this.canvas.getModelType() == ModelType.SLIM,
-            () -> this.canvas.setModelType(ModelType.SLIM));
-
-        this.poseStandBtn = this.createSegmentButton(UIKeys.SKIN_EDITOR_POSE_STAND, 46,
-            () -> this.pose == Pose.STAND,
-            () -> this.pose = Pose.STAND);
-        this.poseWalkBtn = this.createSegmentButton(UIKeys.SKIN_EDITOR_POSE_WALK, 48,
-            () -> this.pose == Pose.WALK,
-            () -> this.pose = Pose.WALK);
-        this.poseTPoseBtn = this.createSegmentButton(UIKeys.SKIN_EDITOR_POSE_TPOSE, 48,
-            () -> this.pose == Pose.T_POSE,
-            () -> this.pose = Pose.T_POSE);
-
-        this.vpOverlayBtn = new UIIcon(Icons.LAYOUT, (b) -> this.toggleAllOverlay());
-        this.vpOverlayBtn.highlight(this::anyOverlayVisible, Direction.BOTTOM);
-        this.vpOverlayBtn.tooltip(UIKeys.SKIN_EDITOR_TOGGLE_OVERLAY, Direction.BOTTOM);
-
-        this.vpPixelGridBtn = new UIIcon(Icons.CHECKBOARD, (b) -> this.show3dPixelGrid = !this.show3dPixelGrid);
-        this.vpPixelGridBtn.highlight(() -> this.show3dPixelGrid, Direction.BOTTOM);
-        this.vpPixelGridBtn.tooltip(UIKeys.SKIN_EDITOR_PIXEL_GRID, Direction.BOTTOM);
-
-        this.vpFloorGridBtn = new UIIcon(Icons.MAZE, (b) -> this.showFloorGrid = !this.showFloorGrid);
-        this.vpFloorGridBtn.highlight(() -> this.showFloorGrid, Direction.BOTTOM);
-        this.vpFloorGridBtn.tooltip(UIKeys.SKIN_EDITOR_FLOOR_GRID, Direction.BOTTOM);
-
-        this.vpResetCamBtn = new UIIcon(Icons.REFRESH, (b) -> this.viewport3D.resetCamera());
-        this.vpResetCamBtn.tooltip(UIKeys.SKIN_EDITOR_RESET_CAMERA, Direction.BOTTOM);
-
-        this.viewportBar.add(
-            this.modelClassicBtn,
-            this.modelSlimBtn,
-            this.poseStandBtn,
-            this.poseWalkBtn,
-            this.poseTPoseBtn,
+            this.viewModeChoice,
+            this.modelTypeChoice,
+            this.poseChoice,
             this.vpOverlayBtn,
             this.vpPixelGridBtn,
             this.vpFloorGridBtn,
             this.vpResetCamBtn
         );
-
-        this.centerPanel.add(this.viewportBar, this.viewport3D);
     }
 
-    private void buildRightPanel()
+    private void buildUvPanel()
     {
         this.uvGridBtn = new UIIcon(Icons.CHECKBOARD, (b) -> this.uvEditor.toggleGrid());
         this.uvGridBtn.wh(18, 18);
@@ -651,8 +483,216 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
             this.uvClearBtn
         );
 
-        this.uvSection.add(this.uvToolbar, this.uvEditor);
-        this.rightPanel.add(this.colorPanel, this.uvSection);
+        this.uvSection.add(this.uvHeader, this.uvToolbar, this.uvEditor);
+    }
+
+    private void buildCenterPanel()
+    {
+        this.centerPanel.add(this.viewport3D);
+    }
+
+    private void buildOptionsHost()
+    {
+        this.sizeTrackpad = new UITrackpad((v) -> this.settings.brushSize = MathUtils.clamp(v.intValue(), 1, 8));
+        this.sizeTrackpad.integer().limit(1, 8, true);
+        this.sizeTrackpad.setValue(this.settings.brushSize);
+
+        this.brushShapeChoice = new UIChoiceButton<>(
+            Arrays.asList(BrushShape.values()),
+            (shape) -> shape == BrushShape.CIRCLE ? Icons.CIRCLE : Icons.SQUARE,
+            (shape) -> shape == BrushShape.CIRCLE ? UIKeys.SKIN_EDITOR_SHAPE_CIRCLE : UIKeys.SKIN_EDITOR_SHAPE_SQUARE
+        );
+        this.brushShapeChoice.setValue(this.settings.brushShape).callback((shape) -> this.settings.brushShape = shape);
+        this.brushShapeChoice.h(UIConstants.CONTROL_HEIGHT);
+
+        this.opacitySlider = new UISliderTrackpad((v) -> this.settings.opacity = MathUtils.clamp(v.intValue(), 0, 100));
+        this.opacitySlider.integer().limit(0, 100, true);
+        this.opacitySlider.setValue(this.settings.opacity);
+
+        this.bucketModeChoice = new UIChoiceButton<>(
+            Arrays.asList(BucketMode.values()),
+            (mode) -> Icons.BUCKET,
+            BucketMode::getLabelKey
+        );
+        this.bucketModeChoice.setValue(this.settings.bucketMode).callback((mode) -> this.settings.bucketMode = mode);
+        this.bucketModeChoice.h(UIConstants.CONTROL_HEIGHT);
+
+        this.bucketTolTrackpad = new UITrackpad((v) -> this.settings.bucketTolerance = MathUtils.clamp(v.intValue(), 0, 64));
+        this.bucketTolTrackpad.integer().limit(0, 64, true);
+        this.bucketTolTrackpad.setValue(this.settings.bucketTolerance);
+
+        this.rectFillToggle = new UIToggle(UIKeys.SKIN_EDITOR_RECT_FILLED, this.settings.rectFilled, (b) -> this.settings.rectFilled = b.getValue());
+        this.rectFillToggle.h(UIConstants.CONTROL_HEIGHT);
+
+        this.shadeModeChoice = new UIChoiceButton<>(
+            Arrays.asList(ShadeMode.values()),
+            (mode) -> Icons.SPRAY,
+            ShadeMode::getLabelKey
+        );
+        this.shadeModeChoice.setValue(this.settings.shadeMode).callback((mode) -> this.settings.shadeMode = mode);
+        this.shadeModeChoice.h(UIConstants.CONTROL_HEIGHT);
+
+        this.shadeStrengthTrackpad = new UITrackpad((v) -> this.settings.shadeStrength = MathUtils.clamp(v.intValue(), 1, 64));
+        this.shadeStrengthTrackpad.integer().limit(1, 64, true);
+        this.shadeStrengthTrackpad.setValue(this.settings.shadeStrength);
+
+        this.mirrorToggle = new UIToggle(UIKeys.SKIN_EDITOR_MIRROR_X, this.settings.mirrorX, (b) -> this.settings.mirrorX = b.getValue());
+        this.mirrorToggle.h(UIConstants.CONTROL_HEIGHT);
+
+        this.lockFaceToggle = new UIToggle(UIKeys.SKIN_EDITOR_LOCK_FACE, this.settings.lockFace, (b) -> this.settings.lockFace = b.getValue());
+        this.lockFaceToggle.h(UIConstants.CONTROL_HEIGHT);
+
+        this.overwriteAlphaToggle = new UIToggle(UIKeys.SKIN_EDITOR_OVERWRITE_ALPHA, this.settings.overwriteAlpha, (b) -> this.settings.overwriteAlpha = b.getValue());
+        this.overwriteAlphaToggle.h(UIConstants.CONTROL_HEIGHT);
+
+        this.sizeRow = UI.labelRow(UIKeys.TEXTURES_BRUSH_SIZE, this.sizeTrackpad);
+        this.shapeRow = UI.labelRow(UIKeys.SKIN_EDITOR_SHAPE_SQUARE, this.brushShapeChoice);
+        this.opacityRow = UI.labelRow(UIKeys.SKIN_EDITOR_OPACITY, this.opacitySlider);
+        this.bucketModeRow = UI.labelRow(UIKeys.SKIN_EDITOR_BUCKET_MODE, this.bucketModeChoice);
+        this.bucketTolRow = UI.labelRow(UIKeys.SKIN_EDITOR_BUCKET_TOLERANCE, this.bucketTolTrackpad);
+        this.shadeModeRow = UI.labelRow(UIKeys.SKIN_EDITOR_TOOL_SHADE, this.shadeModeChoice);
+        this.shadeStrengthRow = UI.labelRow(UIKeys.SKIN_EDITOR_SHADE_STRENGTH, this.shadeStrengthTrackpad);
+
+        this.toolOptionsSection.fields.add(
+            this.sizeRow,
+            this.shapeRow,
+            this.opacityRow,
+            this.bucketModeRow,
+            this.bucketTolRow,
+            this.rectFillToggle,
+            this.shadeModeRow,
+            this.shadeStrengthRow,
+            this.mirrorToggle,
+            this.lockFaceToggle,
+            this.overwriteAlphaToggle
+        );
+
+        this.options.add(this.colorPanel, this.toolOptionsSection);
+        this.optionsHost.add(this.options, this.outlinerPanel);
+    }
+
+    private void buildOutliner()
+    {
+        this.outlinerHeader.relative(this.outlinerPanel).xy(0, 0).w(1F).h(PANEL_HEADER_H);
+
+        this.outlinerOverlayBtn = new UIIcon(Icons.LAYOUT, (b) -> this.toggleAllOverlay());
+        this.outlinerOverlayBtn.wh(UIConstants.CONTROL_HEIGHT, UIConstants.CONTROL_HEIGHT);
+        this.outlinerOverlayBtn.highlight(this::anyOverlayVisible, Direction.BOTTOM);
+        this.outlinerOverlayBtn.tooltip(UIKeys.SKIN_EDITOR_TOGGLE_OVERLAY, Direction.TOP);
+
+        this.outlinerAllBtn = new UIButton(UIKeys.SKIN_EDITOR_ALL_PARTS, (b) -> this.showAllParts());
+        this.outlinerAllBtn.h(UIConstants.CONTROL_HEIGHT);
+        this.outlinerAllBtn.tooltip(UIKeys.SKIN_EDITOR_ALL_PARTS_TOOLTIP, Direction.TOP);
+
+        this.outlinerControls.row(UIConstants.MARGIN).preferred(1).height(UIConstants.CONTROL_HEIGHT);
+        this.outlinerControls.add(this.outlinerOverlayBtn, this.outlinerAllBtn);
+        this.outlinerControls.relative(this.outlinerPanel)
+            .x(UIConstants.MARGIN)
+            .y(1F, -UIConstants.CONTROL_HEIGHT - 5)
+            .w(1F, -UIConstants.MARGIN * 2)
+            .h(UIConstants.CONTROL_HEIGHT);
+
+        this.outlinerList.scroll.cancelScrolling();
+        this.outlinerList.column(1).stretch().vertical().scroll().height(16).padding(2);
+        this.outlinerList.relative(this.outlinerPanel).y(PANEL_HEADER_H).w(1F).hTo(this.outlinerControls.area, 0F, -4);
+
+        BoxId[][] pairs = new BoxId[][] {
+            {BoxId.HEAD, BoxId.HAT},
+            {BoxId.TORSO, BoxId.JACKET},
+            {BoxId.RIGHT_ARM, BoxId.RIGHT_SLEEVE},
+            {BoxId.LEFT_ARM, BoxId.LEFT_SLEEVE},
+            {BoxId.RIGHT_LEG, BoxId.RIGHT_PANT},
+            {BoxId.LEFT_LEG, BoxId.LEFT_PANT}
+        };
+
+        for (BoxId[] pair : pairs)
+        {
+            this.outlinerList.add(this.createOutlinerRow(pair[0], false));
+            this.outlinerList.add(this.createOutlinerRow(pair[1], true));
+        }
+
+        this.outlinerPanel.add(this.outlinerHeader, this.outlinerControls, this.outlinerList);
+    }
+
+    private UIElement createOutlinerRow(BoxId boxId, boolean isOverlay)
+    {
+        UIElement row = new UIElement()
+        {
+            @Override
+            public void render(UIContext context)
+            {
+                boolean hovered = this.area.isInside(context);
+                boolean isolated = UISkinEditorPanel.this.isolatedBox == boxId;
+
+                if (isolated)
+                {
+                    this.area.render(context.batcher, BBSSettings.accentOverlay(0x36));
+                }
+                else if (hovered)
+                {
+                    this.area.render(context.batcher, 0x1AFFFFFF);
+                }
+
+                boolean visible = UISkinEditorPanel.this.visibility[boxId.index];
+                int textColor = !visible ? Colors.GRAY : (isOverlay ? BBSSettings.primaryColor(0xFF) : Colors.WHITE);
+                int textX = this.area.x + (isOverlay ? 12 : 4);
+                String prefix = isOverlay ? "\u2022 " : "";
+
+                context.batcher.textShadow(prefix + boxId.getLabelKey().get(), textX, this.area.y + 4, textColor);
+
+                super.render(context);
+            }
+        };
+
+        row.h(16);
+
+        UIIcon isolateBtn = new UIIcon(Icons.LOOKING, (b) -> this.toggleIsolate(boxId));
+        isolateBtn.wh(16, 16);
+        isolateBtn.highlight(() -> this.isolatedBox == boxId, Direction.RIGHT);
+        isolateBtn.tooltip(UIKeys.SKIN_EDITOR_ISOLATE, Direction.TOP);
+        isolateBtn.relative(row).x(1F, -32).y(0);
+
+        UIIcon eyeBtn = new UIIcon(() -> this.visibility[boxId.index] ? Icons.VISIBLE : Icons.INVISIBLE, (b) ->
+        {
+            this.isolatedBox = null;
+            this.savedVisibilityBeforeIsolate = null;
+            this.visibility[boxId.index] = !this.visibility[boxId.index];
+        });
+        eyeBtn.wh(16, 16);
+        eyeBtn.tooltip(UIKeys.SKIN_EDITOR_TOGGLE_VISIBILITY, Direction.TOP);
+        eyeBtn.relative(row).x(1F, -16).y(0);
+
+        row.add(isolateBtn, eyeBtn);
+
+        return row;
+    }
+
+    private void buildToolRail()
+    {
+        this.toolRail.scroll.cancelScrolling().noScrollbar();
+        this.toolRail.scroll.scrollSpeed = 5;
+        this.toolRail.column(0).scroll().vertical();
+
+        this.toolRail.add(
+            this.createToolIcon(Icons.BRUSH, PaintTool.BRUSH, "B"),
+            this.createToolIcon(Icons.ERASER, PaintTool.ERASER, "E"),
+            this.createToolIcon(Icons.BUCKET, PaintTool.BUCKET, "F"),
+            this.createToolIcon(Icons.LINE, PaintTool.LINE, "L"),
+            this.createToolIcon(Icons.SQUARE, PaintTool.RECTANGLE, "U"),
+            this.createToolIcon(Icons.SPRAY, PaintTool.SHADE, "D"),
+            this.createToolIcon(Icons.EYEDROPPER, PaintTool.EYEDROPPER, "I"),
+            this.createToolIcon(Icons.OUTLINE, PaintTool.SELECTION, "M")
+        );
+    }
+
+    private UIIcon createToolIcon(Icon icon, PaintTool tool, String hotkey)
+    {
+        UIIcon button = new UIIcon(icon, (b) -> this.selectTool(tool));
+
+        button.highlight(() -> this.getEffectiveTool() == tool, Direction.RIGHT);
+        button.tooltip(IKey.constant(tool.getLabelKey().get() + " (" + hotkey + ")"), Direction.LEFT);
+
+        return button;
     }
 
     private void registerShortcuts()
@@ -767,42 +807,61 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
         boolean rectTool = tool == PaintTool.RECTANGLE;
         boolean shadeTool = tool == PaintTool.SHADE;
 
-        this.sizeTrackpad.setVisible(strokeTool || shadeTool);
-        this.shapeSquareBtn.setVisible(strokeTool);
-        this.shapeCircleBtn.setVisible(strokeTool);
-        this.opacityTrackpad.setVisible(opacityTool);
-        this.bucketModeBtn.setVisible(bucketTool);
-        this.bucketTolTrackpad.setVisible(bucketTool);
-        this.rectFillBtn.setVisible(rectTool);
-        this.shadeModeBtn.setVisible(shadeTool);
-        this.shadeStrengthTrackpad.setVisible(shadeTool);
+        this.toolOptionsSection.title(tool.getLabelKey());
 
-        this.topBar.resize();
+        this.sizeRow.setVisible(strokeTool || shadeTool);
+        this.shapeRow.setVisible(strokeTool);
+        this.opacityRow.setVisible(opacityTool);
+        this.bucketModeRow.setVisible(bucketTool);
+        this.bucketTolRow.setVisible(bucketTool);
+        this.rectFillToggle.setVisible(rectTool);
+        this.shadeModeRow.setVisible(shadeTool);
+        this.shadeStrengthRow.setVisible(shadeTool);
+
+        this.options.resize();
     }
 
     private void applyViewMode(ViewMode mode)
     {
         this.viewMode = mode;
 
+        if (this.viewModeChoice != null)
+        {
+            this.viewModeChoice.setValue(mode);
+        }
+
         if (mode == ViewMode.ONLY_2D)
         {
             this.uvEditor.removeFromParent();
             this.uvEditor.relative(this.centerPanel).xy(0, 0).w(1F).h(1F);
             this.centerPanel.add(this.uvEditor);
+
             this.viewport3D.setVisible(false);
-            this.viewportBar.setVisible(false);
             this.uvSection.setVisible(false);
+            this.uvSplitter.setVisible(false);
             this.uvEditor.setVisible(true);
+        }
+        else if (mode == ViewMode.ONLY_3D)
+        {
+            this.uvEditor.removeFromParent();
+            this.uvEditor.relative(this.uvSection).xy(0, PANEL_HEADER_H + UV_TOOLBAR_H).w(1F).h(1F, -(PANEL_HEADER_H + UV_TOOLBAR_H));
+            this.uvSection.add(this.uvEditor);
+
+            this.viewport3D.setVisible(true);
+            this.uvSection.setVisible(false);
+            this.uvSplitter.setVisible(false);
+            this.uvEditor.setVisible(false);
         }
         else
         {
             this.uvEditor.removeFromParent();
-            this.uvEditor.relative(this.uvSection).xy(0, 20).w(1F).h(1F, -20);
+            this.uvEditor.relative(this.uvSection).xy(0, PANEL_HEADER_H + UV_TOOLBAR_H).w(1F).h(1F, -(PANEL_HEADER_H + UV_TOOLBAR_H));
             this.uvSection.add(this.uvEditor);
+
             this.viewport3D.setVisible(true);
-            this.viewportBar.setVisible(true);
-            this.uvSection.setVisible(mode == ViewMode.SPLIT);
-            this.uvEditor.setVisible(mode == ViewMode.SPLIT);
+            this.uvSection.setVisible(true);
+            this.uvSplitter.setVisible(true);
+            this.uvEditor.setVisible(true);
         }
 
         this.relayout();
@@ -825,19 +884,26 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
             return;
         }
 
-        int bodyH = Math.max(0, h - TOP_BAR_H - STATUS_BAR_H);
-        int rightW = MathUtils.clamp(this.rightSplitter.getPixels(), MIN_RIGHT_W, Math.min(MAX_RIGHT_W, Math.max(MIN_RIGHT_W, w / 2)));
-        int outlinerW = MathUtils.clamp(this.outlinerSplitter.getPixels(), MIN_OUTLINER_W, Math.min(MAX_OUTLINER_W, Math.max(MIN_OUTLINER_W, w - TOOL_RAIL_W - rightW - 120)));
+        int optionsW = MathUtils.clamp(
+            this.optionsSplitter.getPixels(),
+            MIN_OPTIONS_W,
+            Math.min(MAX_OPTIONS_W, Math.max(MIN_OPTIONS_W, w / 2))
+        );
+        this.optionsHost.w(optionsW);
 
-        this.outlinerPanel.w(outlinerW);
-        this.rightPanel.w(rightW);
+        if (this.viewMode == ViewMode.SPLIT)
+        {
+            int maxUvW = Math.max(MIN_UV_W, w - TOOL_RAIL_W - optionsW - 140);
+            int uvW = MathUtils.clamp(this.uvSplitter.getPixels(), MIN_UV_W, Math.min(MAX_UV_W, maxUvW));
+            this.uvSection.w(uvW);
+        }
+        else
+        {
+            this.uvSection.w(0);
+        }
 
-        int colorH = this.colorPanel.getPreferredHeight(rightW);
-        int maxColorH = this.viewMode == ViewMode.SPLIT ? Math.max(120, bodyH - 140) : bodyH;
-        colorH = Math.min(colorH, maxColorH);
-
+        int colorH = this.colorPanel.getPreferredHeight(Math.max(120, optionsW - UIConstants.MARGIN * 2 - 4));
         this.colorPanel.h(colorH);
-        this.uvSection.y(colorH + 14).h(1F, -(colorH + 14));
     }
 
     private void relayout()
@@ -1079,51 +1145,17 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
     public void render(UIContext context)
     {
         int chrome = BBSSettings.chromeSurface();
-        int divider = 0x26FFFFFF;
 
-        /* Base backdrop & chrome surfaces matching BBS panels */
+        /* Surfaces matching UITexturePainter: base backdrop for canvas, chrome for tool strip and columns. */
         this.area.render(context.batcher, BBSSettings.baseSurface());
         this.topBar.area.render(context.batcher, chrome);
         this.toolRail.area.render(context.batcher, chrome);
-        this.outlinerPanel.area.render(context.batcher, chrome);
-        this.rightPanel.area.render(context.batcher, chrome);
+        this.optionsHost.area.render(context.batcher, chrome);
 
-        if (this.viewportBar.isVisible())
+        if (this.uvSection.isVisible())
         {
-            this.viewportBar.area.render(context.batcher, chrome);
+            this.uvSection.area.render(context.batcher, chrome);
         }
-
-        /* Outliner header text */
-        context.batcher.textShadow(
-            UIKeys.SKIN_EDITOR_PANEL_BODY_PARTS.get(),
-            this.outlinerPanel.area.x + 5,
-            this.outlinerPanel.area.y + 6,
-            Colors.LIGHTER_GRAY
-        );
-
-        /* 2D UV section title in Split mode */
-        if (this.viewMode == ViewMode.SPLIT)
-        {
-            context.batcher.box(
-                this.rightPanel.area.x + 4,
-                this.uvSection.area.y - 12,
-                this.rightPanel.area.ex() - 4,
-                this.uvSection.area.y - 11,
-                divider
-            );
-            context.batcher.textShadow(
-                UIKeys.SKIN_EDITOR_PANEL_UV.get(),
-                this.rightPanel.area.x + 6,
-                this.uvSection.area.y - 9,
-                Colors.LIGHTER_GRAY
-            );
-        }
-
-        /* Thin structural dividers */
-        context.batcher.box(this.area.x, this.topBar.area.ey() - 1, this.area.ex(), this.topBar.area.ey(), divider);
-        context.batcher.box(this.toolRail.area.ex() - 1, this.toolRail.area.y, this.toolRail.area.ex(), this.toolRail.area.ey(), divider);
-        context.batcher.box(this.outlinerPanel.area.ex() - 1, this.outlinerPanel.area.y, this.outlinerPanel.area.ex(), this.outlinerPanel.area.ey(), divider);
-        context.batcher.box(this.rightPanel.area.x, this.rightPanel.area.y, this.rightPanel.area.x + 1, this.rightPanel.area.ey(), divider);
 
         this.undoBtn.setEnabled(this.canvas.canUndo());
         this.redoBtn.setEnabled(this.canvas.canRedo());
@@ -1140,7 +1172,6 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
         statusArea.set(this.area.x, this.area.ey() - STATUS_BAR_H, this.area.w, STATUS_BAR_H);
 
         statusArea.render(context.batcher, BBSSettings.chromeSurface());
-        context.batcher.box(statusArea.x, statusArea.y, statusArea.ex(), statusArea.y + 1, 0x26FFFFFF);
 
         FontRenderer font = context.batcher.getFont();
         String fileName = StringUtils.fileName(this.link.path) + (this.canvas.isDirty() ? " *" : "");

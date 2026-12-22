@@ -109,7 +109,15 @@ public abstract class UIContextMenu extends UIElement
     {
         if (!this.area.isInside(context))
         {
+            Area anchorBounds = this.getAnchorScreenBounds();
+            boolean clickedAnchor = anchorBounds != null && anchorBounds.isInside(context);
+
             this.removeFromParent();
+
+            if (clickedAnchor)
+            {
+                return true;
+            }
         }
 
         return super.subMouseClicked(context);

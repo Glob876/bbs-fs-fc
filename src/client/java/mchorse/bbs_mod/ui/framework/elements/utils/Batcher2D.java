@@ -112,6 +112,20 @@ public class Batcher2D
         this.flushBatch();
     }
 
+    /** Release the off-heap quad batching buffer when the owning screen is removed. */
+    public void close()
+    {
+        this.batching = false;
+        this.batchStarted = false;
+        this.batchBuilder = null;
+
+        if (this.batchAllocator != null)
+        {
+            this.batchAllocator.close();
+            this.batchAllocator = null;
+        }
+    }
+
     private void flushBatch()
     {
         if (!this.batchStarted)

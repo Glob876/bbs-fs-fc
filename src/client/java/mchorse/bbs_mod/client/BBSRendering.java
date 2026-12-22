@@ -83,6 +83,10 @@ public class BBSRendering
 
     public static final Matrix4f camera = new Matrix4f();
 
+    private static final Matrix3f inverseViewMatrix = new Matrix3f();
+    private static final Matrix4f orthoProjectionMatrix = new Matrix4f();
+    private static final WorldRenderContextImpl reusableWorldRenderContext = new WorldRenderContextImpl();
+
     private static boolean customSize;
     private static boolean iris;
     private static boolean sodium;
@@ -507,19 +511,20 @@ public class BBSRendering
 
     public static void onRenderChunkLayer(Matrix4f positionMatrix)
     {
-        WorldRenderContextImpl worldRenderContext = new WorldRenderContextImpl();
+        if (!isIrisShadersEnabled())
+        {
+            return;
+        }
+
         MinecraftClient mc = MinecraftClient.getInstance();
 
-        worldRenderContext.prepare(
+        reusableWorldRenderContext.prepare(
             mc.worldRenderer, mc.getRenderTickCounter(), false,
             mc.gameRenderer.getCamera(), mc.gameRenderer, mc.gameRenderer.getLightmapTextureManager(),
             RenderSystem.getProjectionMatrix(), positionMatrix, mc.getBufferBuilders().getEntityVertexConsumers(), mc.getProfiler(), false, mc.world
         );
 
-        if (isIrisShadersEnabled())
-        {
-            renderCoolStuff(worldRenderContext);
-        }
+        renderCoolStuff(reusableWorldRenderContext);
     }
 
     public static void renderHud(DrawContext drawContext, float tickDelta)
@@ -623,7 +628,8 @@ public class BBSRendering
         /* Feed the world camera orientation into the holder that replaced
          * RenderSystem's inverse view rotation matrix (removed in 1.21.1), so
          * billboards and particles keep facing the camera in world space. */
-        InverseView.set(new Matrix3f().rotation(worldRenderContext.camera().getRotation()));
+        inverseViewMatrix.rotation(worldRenderContext.camera().getRotation());
+        InverseView.set(inverseViewMatrix);
 
         /* A scope over everything drawn here, for when this runs on its own — under Iris, at the
          * solid layer: forms set to render last draw when it closes, after the last replay, still
@@ -731,7 +737,7 @@ public class BBSRendering
         float near = -minHalfHeight;
         float far = renderer.getFarPlaneDistance();
 
-        return new Matrix4f().setOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, near, far);
+        return orthoProjectionMatrix.setOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, near, far);
     }
 
     public static boolean isIrisShadersEnabled()

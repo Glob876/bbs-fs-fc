@@ -17,6 +17,9 @@ import java.util.Set;
 
 public class SelectorOwner
 {
+    private static String cachedWhitelistRaw;
+    private static Set<String> cachedWhitelist = Set.of();
+
     public IEntity entity;
 
     private Form form;
@@ -59,11 +62,21 @@ public class SelectorOwner
     {
         EntitySelectors selectors = BBSModClient.getSelectors();
 
+        if (selectors.selectors.isEmpty())
+        {
+            this.form = null;
+            this.lastNbt = null;
+            this.check = selectors.getLastUpdate();
+            this.nbtCheck = 10;
+
+            return;
+        }
+
         if (this.nbtCheck <= 0)
         {
             this.nbtCheck = 10;
 
-            Set<String> keys = createWhitelist();
+            Set<String> keys = getWhitelist();
             NbtCompound compound = this.mcEntity.writeNbt(new NbtCompound());
             NbtCompound newCompound = new NbtCompound();
 
@@ -109,17 +122,31 @@ public class SelectorOwner
         this.nbtCheck -= 1;
     }
 
-    private Set<String> createWhitelist()
+    private static Set<String> getWhitelist()
     {
+        String raw = BBSSettings.entitySelectorsPropertyWhitelist.get();
+
+        if (raw == null)
+        {
+            return Set.of();
+        }
+
+        if (raw.equals(cachedWhitelistRaw))
+        {
+            return cachedWhitelist;
+        }
+
         HashSet<String> strings = new HashSet<>();
-        String s = BBSSettings.entitySelectorsPropertyWhitelist.get();
-        String[] split = s.split(",");
+        String[] split = raw.split(",");
 
         for (String string : split)
         {
             strings.add(string.trim());
         }
 
-        return strings;
+        cachedWhitelistRaw = raw;
+        cachedWhitelist = Set.copyOf(strings);
+
+        return cachedWhitelist;
     }
 }

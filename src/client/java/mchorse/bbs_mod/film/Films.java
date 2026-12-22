@@ -47,6 +47,7 @@ public class Films
     private static final int TELEPORT_GRACE = 6;
 
     private List<BaseFilmController> controllers = new ArrayList<BaseFilmController>();
+    private final List<BaseFilmController> controllersView = Collections.unmodifiableList(this.controllers);
     private Recorder recorder;
 
     public Map<String, Map<String, Integer>> actors = new HashMap<>();
@@ -174,7 +175,7 @@ public class Films
      */
     public List<BaseFilmController> getControllers()
     {
-        return Collections.unmodifiableList(this.controllers);
+        return this.controllersView;
     }
 
     public Recorder getRecorder()

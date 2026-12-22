@@ -50,6 +50,8 @@ public class DepthOfFieldRenderer
         {17.68F, 26.65F, 38.17F, 48.27F, 57.48F, 68.07F},
     };
 
+    private static final int IDLE_RELEASE_FRAMES = 120;
+
     private static Framebuffer mainRef;
     private static Framebuffer sharpBuffer;
     private static Framebuffer blurBuffer;
@@ -58,11 +60,21 @@ public class DepthOfFieldRenderer
     private static Framebuffer[] chain;
     private static PostEffectPass[] downPasses;
     private static PostEffectPass[] upPasses;
+    private static GlUniform[] downOffsetUniforms;
+    private static GlUniform[] upOffsetUniforms;
     private static PostEffectPass compositePass;
+    private static GlUniform focusDepthUniform;
+    private static GlUniform rangeUniform;
+    private static GlUniform fadeSizeUniform;
+    private static GlUniform blurForegroundUniform;
+    private static GlUniform nearUniform;
+    private static GlUniform farUniform;
+    private static final Matrix4f orthoMatrix = new Matrix4f();
 
     private static int levels;
     private static int width;
     private static int height;
+    private static int idleFrames;
     private static boolean broken;
 
     private static float nearPlane = 0.05F;
@@ -118,15 +130,40 @@ public class DepthOfFieldRenderer
 
     public static void apply(DofClip.DofState state)
     {
-        if (broken || state == null || !state.active || state.blurSize <= 0.001F)
+        if (broken)
         {
             return;
         }
 
-        if (!perspective || !isRenderingEnabled())
+        if (!isRenderingEnabled())
         {
+            if (compositePass != null)
+            {
+                close();
+            }
+
+            idleFrames = 0;
+
             return;
         }
+
+        if (state == null || !state.active || state.blurSize <= 0.001F || !perspective)
+        {
+            if (compositePass != null)
+            {
+                idleFrames += 1;
+
+                if (idleFrames >= IDLE_RELEASE_FRAMES)
+                {
+                    close();
+                    idleFrames = 0;
+                }
+            }
+
+            return;
+        }
+
+        idleFrames = 0;
 
         MinecraftClient mc = MinecraftClient.getInstance();
         Framebuffer main = mc.getFramebuffer();
@@ -168,12 +205,12 @@ public class DepthOfFieldRenderer
 
             for (int i = 0; i < passCount; i++)
             {
-                runKawasePass(downPasses[i], offset);
+                runKawasePass(downPasses[i], downOffsetUniforms[i], offset);
             }
 
             for (int i = passCount - 1; i >= 0; i--)
             {
-                runKawasePass(upPasses[i], offset);
+                runKawasePass(upPasses[i], upOffsetUniforms[i], offset);
             }
 
             runCompositePass(state);
@@ -218,8 +255,11 @@ public class DepthOfFieldRenderer
 
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, depthBuffer.fbo);
         GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+    }
 
-        int depthTexId = depthBuffer.getDepthAttachment();
+    private static void configureDepthTexture(Framebuffer buffer)
+    {
+        int depthTexId = buffer.getDepthAttachment();
 
         RenderSystem.bindTexture(depthTexId);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, GL11.GL_NONE);
@@ -229,13 +269,11 @@ public class DepthOfFieldRenderer
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
     }
 
-    private static void runKawasePass(PostEffectPass pass, float offset)
+    private static void runKawasePass(PostEffectPass pass, GlUniform offsetUniform, float offset)
     {
-        GlUniform uniform = pass.getProgram().getUniformByName("Offset");
-
-        if (uniform != null)
+        if (offsetUniform != null)
         {
-            uniform.set(offset);
+            offsetUniform.set(offset);
         }
 
         pass.render(0F);
@@ -243,20 +281,18 @@ public class DepthOfFieldRenderer
 
     private static void runCompositePass(DofClip.DofState state)
     {
-        setUniform(compositePass, "FocusDepth", state.focusDistance);
-        setUniform(compositePass, "Range", state.range);
-        setUniform(compositePass, "FadeSize", state.fadeSize);
-        setUniform(compositePass, "BlurForeground", state.blurForeground ? 1.0F : 0.0F);
-        setUniform(compositePass, "Near", nearPlane);
-        setUniform(compositePass, "Far", farPlane);
+        setUniform(focusDepthUniform, state.focusDistance);
+        setUniform(rangeUniform, state.range);
+        setUniform(fadeSizeUniform, state.fadeSize);
+        setUniform(blurForegroundUniform, state.blurForeground ? 1.0F : 0.0F);
+        setUniform(nearUniform, nearPlane);
+        setUniform(farUniform, farPlane);
 
         compositePass.render(0F);
     }
 
-    private static void setUniform(PostEffectPass pass, String name, float value)
+    private static void setUniform(GlUniform uniform, float value)
     {
-        GlUniform uniform = pass.getProgram().getUniformByName(name);
-
         if (uniform != null)
         {
             uniform.set(value);
@@ -344,10 +380,13 @@ public class DepthOfFieldRenderer
             blurBuffer.setTexFilter(GL11.GL_LINEAR);
 
             depthBuffer = new SimpleFramebuffer(width, height, true, MinecraftClient.IS_SYSTEM_MAC);
+            configureDepthTexture(depthBuffer);
 
             chain = new Framebuffer[count + 1];
             downPasses = new PostEffectPass[count];
             upPasses = new PostEffectPass[count];
+            downOffsetUniforms = new GlUniform[count];
+            upOffsetUniforms = new GlUniform[count];
             chain[0] = sharpBuffer;
 
             w = width;
@@ -370,11 +409,19 @@ public class DepthOfFieldRenderer
 
                 downPasses[i] = createPass(mc, DOWN_PROGRAM, chain[i], chain[i + 1]);
                 upPasses[i] = createPass(mc, UP_PROGRAM, chain[i + 1], upOutput);
+                downOffsetUniforms[i] = downPasses[i].getProgram().getUniformByName("Offset");
+                upOffsetUniforms[i] = upPasses[i].getProgram().getUniformByName("Offset");
             }
 
             compositePass = createPass(mc, COMPOSITE_PROGRAM, sharpBuffer, main);
             compositePass.addAuxTarget("BlurSampler", () -> blurBuffer.getColorAttachment(), width, height);
             compositePass.addAuxTarget("DepthSampler", () -> depthBuffer.getDepthAttachment(), width, height);
+            focusDepthUniform = compositePass.getProgram().getUniformByName("FocusDepth");
+            rangeUniform = compositePass.getProgram().getUniformByName("Range");
+            fadeSizeUniform = compositePass.getProgram().getUniformByName("FadeSize");
+            blurForegroundUniform = compositePass.getProgram().getUniformByName("BlurForeground");
+            nearUniform = compositePass.getProgram().getUniformByName("Near");
+            farUniform = compositePass.getProgram().getUniformByName("Far");
 
             return true;
         }
@@ -392,9 +439,9 @@ public class DepthOfFieldRenderer
     private static PostEffectPass createPass(MinecraftClient mc, String program, Framebuffer input, Framebuffer output) throws Exception
     {
         PostEffectPass pass = new PostEffectPass(mc.getResourceManager(), program, input, output, true);
-        Matrix4f ortho = new Matrix4f().setOrtho(0F, output.textureWidth, 0F, output.textureHeight, 0.1F, 1000F);
 
-        pass.setProjectionMatrix(ortho);
+        orthoMatrix.setOrtho(0F, output.textureWidth, 0F, output.textureHeight, 0.1F, 1000F);
+        pass.setProjectionMatrix(orthoMatrix);
 
         return pass;
     }
@@ -446,6 +493,15 @@ public class DepthOfFieldRenderer
         chain = null;
         downPasses = null;
         upPasses = null;
+        downOffsetUniforms = null;
+        upOffsetUniforms = null;
+        focusDepthUniform = null;
+        rangeUniform = null;
+        fadeSizeUniform = null;
+        blurForegroundUniform = null;
+        nearUniform = null;
+        farUniform = null;
         levels = 0;
+        idleFrames = 0;
     }
 }

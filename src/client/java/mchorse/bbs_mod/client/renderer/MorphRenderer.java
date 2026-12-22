@@ -88,19 +88,38 @@ public class MorphRenderer
         return true;
     }
 
+    public static Form resolveLivingEntityForm(LivingEntity livingEntity)
+    {
+        if (!(livingEntity instanceof ISelectorOwnerProvider provider))
+        {
+            return null;
+        }
+
+        SelectorOwner owner = provider.getOwner();
+
+        owner.check();
+
+        return owner.getForm();
+    }
+
     public static boolean renderLivingEntity(LivingEntity livingEntity, float f, float g, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int i, int o)
     {
-        if (!(livingEntity instanceof ISelectorOwnerProvider))
+        if (!(livingEntity instanceof ISelectorOwnerProvider provider))
         {
             return false;
         }
 
-        SelectorOwner owner = ((ISelectorOwnerProvider) livingEntity).getOwner();
+        SelectorOwner owner = provider.getOwner();
 
         owner.check();
 
         Form form = owner.getForm();
 
+        return renderLivingEntityForm(livingEntity, owner, form, g, matrixStack, i, o);
+    }
+
+    public static boolean renderLivingEntityForm(LivingEntity livingEntity, SelectorOwner owner, Form form, float g, MatrixStack matrixStack, int i, int o)
+    {
         if (form != null)
         {
             RenderSystem.enableDepthTest();

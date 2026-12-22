@@ -205,7 +205,7 @@ public class UISkinColorPanel extends UIElement
         int innerW = Math.max(80, this.area.w - 12);
 
         int hsvW = Math.max(40, innerW - HUE_WIDTH - GAP);
-        int hsvH = MathUtils.clamp(hsvW * 2 / 3, 62, 110);
+        int hsvH = MathUtils.clamp(hsvW / 2, 52, 82);
 
         this.hsvArea.set(x, y, hsvW, hsvH);
         this.hueArea.set(this.hsvArea.ex() + GAP, y, HUE_WIDTH, hsvH);
@@ -221,8 +221,18 @@ public class UISkinColorPanel extends UIElement
         int hexX = this.secondaryArea.ex() + 5;
         int hexW = Math.max(44, x + innerW - hexX);
 
+        int prevHexX = this.hexInput.area.x;
+        int prevHexY = this.hexInput.area.y;
+        int prevHexW = this.hexInput.area.w;
+        int prevHexH = this.hexInput.area.h;
+
         this.hexInput.relative(this).xy(hexX - this.area.x, localRowY).wh(hexW, SWATCH_SIZE);
         this.hexInput.area.set(hexX, rowY, hexW, SWATCH_SIZE);
+
+        if (prevHexX != hexX || prevHexY != rowY || prevHexW != hexW || prevHexH != SWATCH_SIZE)
+        {
+            this.hexInput.resize();
+        }
 
         int alphaY = rowY + SWATCH_SIZE + 5;
         int alphaLabelW = 40;
@@ -249,7 +259,7 @@ public class UISkinColorPanel extends UIElement
     {
         int innerW = Math.max(80, width - 12);
         int hsvW = Math.max(40, innerW - HUE_WIDTH - GAP);
-        int hsvH = MathUtils.clamp(hsvW * 2 / 3, 62, 110);
+        int hsvH = MathUtils.clamp(hsvW / 2, 52, 82);
         int perRow = Math.max(1, (innerW + PALETTE_GAP) / (PALETTE_CELL + PALETTE_GAP));
         int paletteRows = (DEFAULT_PALETTE.length + perRow - 1) / perRow;
         int paletteH = paletteRows * PALETTE_CELL + Math.max(0, paletteRows - 1) * PALETTE_GAP;

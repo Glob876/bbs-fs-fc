@@ -77,7 +77,7 @@ public class UISkinEditorPanel extends UIElement implements UISkinViewport3D.Hos
     private static final int MAX_UV_W = 420;
     private static final int MIN_OPTIONS_W = 155;
     private static final int MAX_OPTIONS_W = 320;
-    private static final float OPTIONS_HEIGHT_FRACTION = 0.62F;
+    private static final float OPTIONS_HEIGHT_FRACTION = 0.66F;
 
     private static final Map<String, Boolean> SECTION_FOLDS = new HashMap<>();
 

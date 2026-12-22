@@ -225,16 +225,24 @@ public class UIInterpolationContextMenu extends UIContextMenu
     }
 
     @Override
-    protected void renderBackground(UIContext context)
+    protected void renderBackgroundContent(UIContext context)
     {
-        super.renderBackground(context);
-
         int color = BBSSettings.primaryColor.get();
         Color fg = new Color().set(color);
 
         fg.a = 0.5F;
 
-        InterpolationRenderer.renderInterpolationGraph(this.interpolation, context, fg, Colors.WHITE, this.area.x + PADDING, this.area.y + PADDING, this.area.w - PADDING * 2, GRAPH_HEIGHT, 20, 15);
-
+        InterpolationRenderer.renderInterpolationGraph(
+            this.interpolation,
+            context,
+            fg,
+            Colors.WHITE,
+            this.area.x + PADDING,
+            this.area.y + PADDING,
+            this.area.w - PADDING * 2,
+            GRAPH_HEIGHT,
+            20,
+            15
+        );
     }
 }

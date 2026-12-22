@@ -24,9 +24,9 @@ public class ReplayContextAction extends ContextAction
     }
 
     @Override
-    protected void renderBackground(UIContext context, int x, int y, int w, int h, boolean hover, boolean selected)
+    protected void renderBackground(UIContext context, int x, int y, int w, int h, float hoverAmount, float selectedAmount)
     {
-        super.renderBackground(context, x, y, w, h, hover, selected);
+        super.renderBackground(context, x, y, w, h, hoverAmount, selectedAmount);
 
         if (this.color != 0)
         {
@@ -35,9 +35,9 @@ public class ReplayContextAction extends ContextAction
     }
 
     @Override
-    public void render(UIContext context, FontRenderer font, int x, int y, int w, int h, boolean hover, boolean selected)
+    public void render(UIContext context, FontRenderer font, int x, int y, int w, int h, float hoverAmount, float selectedAmount)
     {
-        this.renderBackground(context, x, y, w, h, hover, selected);
+        this.renderBackground(context, x, y, w, h, hoverAmount, selectedAmount);
 
         Form form = this.replay.form.get();
         int offset = 22;

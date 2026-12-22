@@ -152,11 +152,23 @@ public abstract class UIContextMenu extends UIElement
         if (clipHeight > 0)
         {
             context.batcher.clip(this.area.x, clipTop, this.area.w, clipHeight, context);
+            this.renderBackgroundContent(context);
             super.render(context);
             context.batcher.unclip(context);
         }
     }
 
+    /**
+     * Render extra menu visuals behind child elements and inside the open-animation clip.
+     */
+    protected void renderBackgroundContent(UIContext context)
+    {}
+
+    /**
+     * Legacy background hook kept for compatibility.
+     * Subclasses drawing extra content inside the animated menu should override
+     * {@link #renderBackgroundContent(UIContext)} instead.
+     */
     protected void renderBackground(UIContext context)
     {
         this.renderBackground(context, this.area.x, this.area.y, this.area.ex(), this.area.ey(), 1F);

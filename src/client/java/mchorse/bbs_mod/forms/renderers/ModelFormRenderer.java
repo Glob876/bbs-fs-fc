@@ -505,11 +505,6 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             && this.form.endPortalAlpha.get()
             && endPortalShader != null;
 
-        if (renderEndPortal)
-        {
-            this.renderEndPortalLayer(newStack, model, endPortalShader, light);
-        }
-
         model.render(newStack, program, finalColor, light, overlay, stencilMap, this.form.shapeKeys.get(), (material) ->
         {
             if (ignoreMaterials)
@@ -535,6 +530,14 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
 
             return model.getMaterialTexture(material, materialFallback);
         });
+
+        /* Draw the End Portal AFTER the textured pass using front-face culling (interior back faces only),
+         * so it stays underneath every layer (outer hat/jacket/sleeves/pants AND inner body) and only shows
+         * through genuine holes inside the model. */
+        if (renderEndPortal)
+        {
+            this.renderEndPortalLayer(newStack, model, endPortalShader, light);
+        }
 
         if (stencilMap == null && !this.renderingArm && this.form != null)
         {
@@ -579,14 +582,17 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
     }
 
     /**
-     * Render the model's geometry once underneath (layer 0) with the vanilla End Portal shader,
-     * so transparent pixels of the model's texture reveal the End Portal effect instead of the world.
+     * Render the model's interior (back faces via {@code GL_FRONT} culling) with the vanilla End Portal shader
+     * after the textured pass. Every opaque pixel of any layer (outer hat/jacket/sleeves or inner body) has
+     * already written depth and stays on top; transparent holes reveal the End Portal inside the model.
      */
     private void renderEndPortalLayer(MatrixStack stack, ModelInstance model, ShaderProgram endPortalShader, int light)
     {
         int previousTexture0 = RenderSystem.getShaderTexture(0);
         int previousTexture1 = RenderSystem.getShaderTexture(1);
         boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean cullWasEnabled = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        int previousCullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);
         boolean wasQueueActive = FormTranslucentQueue.suspend();
 
         GlUniform gameTimeUniform = endPortalShader.getUniform("GameTime");
@@ -606,8 +612,10 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         RenderSystem.disableBlend();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
+        RenderSystem.enableCull();
+        GL11.glCullFace(GL11.GL_FRONT);
         RenderSystem.enablePolygonOffset();
-        /* Push layer 0 slightly farther from the camera so the identical geometry of the textured pass never Z-fights. */
+        /* Push interior faces slightly farther back so two-sided textured geometry never Z-fights with the portal. */
         RenderSystem.polygonOffset(1F, 1F);
         RenderSystem.setShaderTexture(0, EndPortalBlockEntityRenderer.SKY_TEXTURE);
         RenderSystem.setShaderTexture(1, EndPortalBlockEntityRenderer.PORTAL_TEXTURE);
@@ -621,6 +629,13 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         {
             RenderSystem.polygonOffset(0F, 0F);
             RenderSystem.disablePolygonOffset();
+            GL11.glCullFace(previousCullFace);
+
+            if (!cullWasEnabled)
+            {
+                RenderSystem.disableCull();
+            }
+
             RenderSystem.setShaderTexture(0, previousTexture0);
             RenderSystem.setShaderTexture(1, previousTexture1);
 

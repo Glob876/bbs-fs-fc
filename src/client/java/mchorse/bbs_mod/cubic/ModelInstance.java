@@ -642,7 +642,9 @@ public class ModelInstance implements IModelInstance
         /* The welded cubes draw from a CPU bake, so — outside picking and the Iris pipeline, which run their own
          * shader state — they go through the BBS model shader; the VAO bones use the same shader so both halves of
          * the model match. */
-        boolean explicitWeld = stencilMap == null && !(BBSRendering.isIrisShadersEnabled() && BBSRendering.isRenderingWorld());
+        boolean explicitWeld = stencilMap == null
+            && shader != BBSShaders.getModelEndPortal()
+            && !(BBSRendering.isIrisShadersEnabled() && BBSRendering.isRenderingWorld());
         ShaderProgram drawShader = explicitWeld ? BBSShaders.getModel() : shader;
         Color cpuOverlay = this.getCpuOverlay(stencilMap, overlay);
 

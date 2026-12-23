@@ -45,6 +45,8 @@ public class ModelForm extends Form implements IPosedForm
     public final ValueMaterials materials = new ValueMaterials("materials");
     public final ValueShapeKeys shapeKeys = new ValueShapeKeys("shape_keys", new ShapeKeys());
     public final ValueBoolean boneTracks = new ValueBoolean("bone_tracks", true);
+    /** Replaces transparent pixels of the model texture with an End Portal layer rendered underneath. */
+    public final ValueBoolean endPortalAlpha = new ValueBoolean("end_portal_alpha", false);
     public final ValueBones bones = new ValueBones("bones");
 
     /** The global wind of the form's physics — one compound animatable property, not bound to a bone. */
@@ -116,6 +118,8 @@ public class ModelForm extends Form implements IPosedForm
         this.add(this.shapeKeys);
         this.boneTracks.invisible();
         this.add(this.boneTracks);
+        this.endPortalAlpha.invisible();
+        this.add(this.endPortalAlpha);
 
         this.bones.invisible();
         this.add(this.bones);

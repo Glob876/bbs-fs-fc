@@ -63,6 +63,7 @@ public class UIMaterialFormPanel extends UIFormPanel
     public UIToggle materialVisible;
     public UIToggle shaderShadow;
     public UIToggle renderLast;
+    public UIToggle endPortalAlpha;
 
     public UISliderTrackpad smoothness;
     public UISliderTrackpad metallic;
@@ -119,6 +120,30 @@ public class UIMaterialFormPanel extends UIFormPanel
         this.shaderShadow = UIValues.toggle(UIKeys.FORMS_EDITORS_GENERAL_SHADER_SHADOW, () -> this.form.shaderShadow);
         this.renderLast = UIValues.toggle(UIKeys.FORMS_EDITORS_MATERIAL_RENDER_LAST, () -> this.form.renderLast);
         this.renderLast.tooltip(UIKeys.FORMS_EDITORS_MATERIAL_RENDER_LAST_TOOLTIP);
+        this.endPortalAlpha = new UIToggle(UIKeys.FORMS_EDITORS_MATERIAL_END_PORTAL_ALPHA, false, (toggle) ->
+        {
+            ModelForm modelForm = this.modelForm();
+
+            if (modelForm != null)
+            {
+                modelForm.endPortalAlpha.set(toggle.getValue());
+            }
+        });
+        this.endPortalAlpha.tooltip(UIKeys.FORMS_EDITORS_MATERIAL_END_PORTAL_ALPHA_TOOLTIP);
+        UIValues.resettable(this.endPortalAlpha, () ->
+        {
+            ModelForm modelForm = this.modelForm();
+
+            return modelForm == null ? null : modelForm.endPortalAlpha;
+        }, () ->
+        {
+            ModelForm modelForm = this.modelForm();
+
+            if (modelForm != null)
+            {
+                this.endPortalAlpha.setValue(modelForm.endPortalAlpha.get());
+            }
+        });
 
         this.smoothness = this.pbrSlider((v) -> this.materialValue().smoothness.set(v));
         this.metallic = this.pbrSlider((v) -> this.materialValue().metallic.set(v));
@@ -327,6 +352,7 @@ public class UIMaterialFormPanel extends UIFormPanel
             this.overlay.setColor(this.form.overlayColor.get().getARGBColor());
             this.lighting.setValue(this.form.lighting.get());
             this.layer.setValue(this.form.renderLayer.get());
+            this.endPortalAlpha.setValue(modelForm != null && modelForm.endPortalAlpha.get());
         }
 
         /* PBR edits go to the selected material, or the model's default material at form level. */
@@ -350,6 +376,7 @@ public class UIMaterialFormPanel extends UIFormPanel
         this.cullingRow.removeFromParent();
         this.shaderShadow.removeFromParent();
         this.renderLast.removeFromParent();
+        this.endPortalAlpha.removeFromParent();
 
         this.colorSection.fields.removeAll();
         this.renderSection.fields.removeAll();
@@ -368,6 +395,11 @@ public class UIMaterialFormPanel extends UIFormPanel
         else
         {
             this.renderSection.fields.add(this.layerRow, this.shaderShadow, this.renderLast);
+
+            if (modelForm != null)
+            {
+                this.renderSection.fields.add(this.endPortalAlpha);
+            }
         }
 
         if (this.hasMaterials())

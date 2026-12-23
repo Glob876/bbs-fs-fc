@@ -60,12 +60,14 @@ import mchorse.bbs_mod.utils.pose.Pose;
 import mchorse.bbs_mod.utils.pose.PoseTransform;
 import mchorse.bbs_mod.utils.profiler.BBSProfiler;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
@@ -497,6 +499,17 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         final boolean ignoreMaterials = model.materials.size() <= 1;
         final Link materialFallback = ignoreMaterials ? resolvedDefault : model.getTexture();
 
+        ShaderProgram endPortalShader = BBSShaders.getModelEndPortal();
+        boolean renderEndPortal = stencilMap == null
+            && this.form != null
+            && this.form.endPortalAlpha.get()
+            && endPortalShader != null;
+
+        if (renderEndPortal)
+        {
+            this.renderEndPortalLayer(newStack, model, endPortalShader, light);
+        }
+
         model.render(newStack, program, finalColor, light, overlay, stencilMap, this.form.shapeKeys.get(), (material) ->
         {
             if (ignoreMaterials)
@@ -562,6 +575,62 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             {
                 this.renderArmor(target, stack, entry.getKey(), entry.getValue(), finalColor, overlay, light);
             }
+        }
+    }
+
+    /**
+     * Render the model's geometry once underneath (layer 0) with the vanilla End Portal shader,
+     * so transparent pixels of the model's texture reveal the End Portal effect instead of the world.
+     */
+    private void renderEndPortalLayer(MatrixStack stack, ModelInstance model, ShaderProgram endPortalShader, int light)
+    {
+        int previousTexture0 = RenderSystem.getShaderTexture(0);
+        int previousTexture1 = RenderSystem.getShaderTexture(1);
+        boolean blendWasEnabled = GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean wasQueueActive = FormTranslucentQueue.suspend();
+
+        GlUniform gameTimeUniform = endPortalShader.getUniform("GameTime");
+
+        if (gameTimeUniform != null)
+        {
+            gameTimeUniform.set(RenderSystem.getShaderGameTime());
+        }
+
+        GlUniform layersUniform = endPortalShader.getUniform("EndPortalLayers");
+
+        if (layersUniform != null)
+        {
+            layersUniform.set(15);
+        }
+
+        RenderSystem.disableBlend();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        RenderSystem.enablePolygonOffset();
+        /* Push layer 0 slightly farther from the camera so the identical geometry of the textured pass never Z-fights. */
+        RenderSystem.polygonOffset(1F, 1F);
+        RenderSystem.setShaderTexture(0, EndPortalBlockEntityRenderer.SKY_TEXTURE);
+        RenderSystem.setShaderTexture(1, EndPortalBlockEntityRenderer.PORTAL_TEXTURE);
+
+        try
+        {
+            /* overlay = 0 disables FormOverlay binding so Sampler1 keeps the End Portal texture; textureResolver = null keeps Sampler0 on end_sky. */
+            model.render(stack, () -> endPortalShader, Color.white(), light, 0, null, this.form.shapeKeys.get(), null);
+        }
+        finally
+        {
+            RenderSystem.polygonOffset(0F, 0F);
+            RenderSystem.disablePolygonOffset();
+            RenderSystem.setShaderTexture(0, previousTexture0);
+            RenderSystem.setShaderTexture(1, previousTexture1);
+
+            if (blendWasEnabled)
+            {
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+            }
+
+            FormTranslucentQueue.restore(wasQueueActive);
         }
     }
 

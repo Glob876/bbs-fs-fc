@@ -1095,7 +1095,7 @@
 	"bbs.ui.forms.editors.material.render_last": "Render last",
 	"bbs.ui.forms.editors.material.render_last-tooltip": "Draws the form after every other form of the pass, so its semi-transparent pixels blend over what is behind them instead of hiding it. Set it only on the form whose transparency breaks; several last-drawn forms keep the list order among themselves",
 	"bbs.ui.forms.editors.material.end_portal_alpha": "End portal under alpha",
-	"bbs.ui.forms.editors.material.end_portal_alpha-tooltip": "Draws an End Portal layer inside all model layers (on interior back faces) so transparent holes show the portal effect instead of seeing through the model",
+	"bbs.ui.forms.editors.material.end_portal_alpha-tooltip": "Draws a slightly smaller End Portal copy inside the model so transparent holes show the portal effect without overlapping outer layers",
 	"bbs.ui.forms.editors.material.layer": "Layer",
 	"bbs.ui.forms.editors.material.layer-tooltip": "Which render layer the form draws in. Auto keeps the old behavior (under shaders, semi-transparent textures degrade to cutout); Translucent forbids that degrade; Solid and Cutout draw immediately with blending off",
 	"bbs.ui.forms.editors.material.layer.auto": "Auto",

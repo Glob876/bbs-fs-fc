@@ -18,7 +18,12 @@ import mchorse.bbs_mod.cubic.animation.Animator;
 import mchorse.bbs_mod.cubic.animation.IAnimator;
 import mchorse.bbs_mod.cubic.animation.ItemUsePose;
 import mchorse.bbs_mod.cubic.animation.ProceduralAnimator;
+import mchorse.bbs_mod.cubic.data.model.Model;
+import mchorse.bbs_mod.cubic.data.model.ModelCube;
 import mchorse.bbs_mod.cubic.data.model.ModelGroup;
+import mchorse.bbs_mod.cubic.data.model.ModelQuad;
+import mchorse.bbs_mod.cubic.render.CubicCubeRenderer;
+import mchorse.bbs_mod.cubic.render.CubicRenderer;
 import mchorse.bbs_mod.cubic.ik.ModelIKDebug;
 import mchorse.bbs_mod.cubic.ik.ModelIKRuntime;
 import mchorse.bbs_mod.cubic.jem.CemAnimator;
@@ -64,9 +69,15 @@ import net.minecraft.client.gl.GlUniform;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import mchorse.bbs_mod.graphics.texture.Texture;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BufferRenderer;
+import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormat;
+import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
@@ -531,9 +542,8 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             return model.getMaterialTexture(material, materialFallback);
         });
 
-        /* Draw the End Portal AFTER the textured pass using front-face culling (interior back faces only),
-         * so it stays underneath every layer (outer hat/jacket/sleeves/pants AND inner body) and only shows
-         * through genuine holes inside the model. */
+        /* Draw a slightly smaller (inset) copy of the model inside all layers with the End Portal shader,
+         * so it only shows through transparent holes without poking through outer layers or voxel seams. */
         if (renderEndPortal)
         {
             this.renderEndPortalLayer(newStack, model, endPortalShader, light);
@@ -581,10 +591,14 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         }
     }
 
+    /** How many model pixels to shrink every cube on each side for the inner End Portal copy. */
+    private static final float END_PORTAL_INSET_PIXELS = 0.6F;
+
     /**
-     * Render the model's interior (back faces via {@code GL_FRONT} culling) with the vanilla End Portal shader
-     * after the textured pass. Every opaque pixel of any layer (outer hat/jacket/sleeves or inner body) has
-     * already written depth and stays on top; transparent holes reveal the End Portal inside the model.
+     * Render a slightly smaller copy of the model strictly inside all layers using the vanilla End Portal shader.
+     * Each cubic box is shrunk symmetrically around its own center by {@link #END_PORTAL_INSET_PIXELS} pixels:
+     * inflated outer layers (hat/jacket/sleeves/pants) shrink inside the base skin, and tiny 3D-skin voxel
+     * cubes (1.1px) shrink to zero and are skipped so they never produce dark seam lines across the surface.
      */
     private void renderEndPortalLayer(MatrixStack stack, ModelInstance model, ShaderProgram endPortalShader, int light)
     {
@@ -613,22 +627,36 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
-        GL11.glCullFace(GL11.GL_FRONT);
-        RenderSystem.enablePolygonOffset();
-        /* Push interior faces slightly farther back so two-sided textured geometry never Z-fights with the portal. */
-        RenderSystem.polygonOffset(1F, 1F);
+        GL11.glCullFace(GL11.GL_BACK);
         RenderSystem.setShaderTexture(0, EndPortalBlockEntityRenderer.SKY_TEXTURE);
         RenderSystem.setShaderTexture(1, EndPortalBlockEntityRenderer.PORTAL_TEXTURE);
 
         try
         {
-            /* overlay = 0 disables FormOverlay binding so Sampler1 keeps the End Portal texture; textureResolver = null keeps Sampler0 on end_sky. */
-            model.render(stack, () -> endPortalShader, Color.white(), light, 0, null, this.form.shapeKeys.get(), null);
+            if (model.model instanceof Model cubicModel)
+            {
+                EndPortalInsetRenderer insetRenderer = new EndPortalInsetRenderer(light, END_PORTAL_INSET_PIXELS);
+                BufferBuilder builder = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL);
+
+                insetRenderer.setColor(1F, 1F, 1F, 1F);
+                CubicRenderer.processRenderModel(insetRenderer, builder, stack, cubicModel);
+
+                BuiltBuffer built = builder.endNullable();
+
+                if (built != null)
+                {
+                    RenderSystem.setShader(() -> endPortalShader);
+                    BufferRenderer.drawWithGlobalProgram(built);
+                }
+            }
+            else
+            {
+                /* Fallback for non-cubic models (e.g. BOBJ): draw with overlay = 0 so Sampler1 stays on end_portal. */
+                model.render(stack, () -> endPortalShader, Color.white(), light, 0, null, this.form.shapeKeys.get(), null);
+            }
         }
         finally
         {
-            RenderSystem.polygonOffset(0F, 0F);
-            RenderSystem.disablePolygonOffset();
             GL11.glCullFace(previousCullFace);
 
             if (!cullWasEnabled)
@@ -646,6 +674,77 @@ public class ModelFormRenderer extends FormRenderer<ModelForm> implements ITicka
             }
 
             FormTranslucentQueue.restore(wasQueueActive);
+        }
+    }
+
+    /**
+     * Renders every cube of a cubic model shrunk symmetrically around its own center by a fixed pixel inset,
+     * skipping cubes too small to survive the shrink (such as 1.1px 3D-skin-layer outer voxels).
+     */
+    private static class EndPortalInsetRenderer extends CubicCubeRenderer
+    {
+        private final float insetPixels;
+
+        private EndPortalInsetRenderer(int light, float insetPixels)
+        {
+            super(light, 0, null, null);
+
+            this.insetPixels = insetPixels;
+        }
+
+        @Override
+        protected void renderCube(BufferBuilder builder, MatrixStack stack, ModelGroup group, ModelCube cube)
+        {
+            float effectiveWidth = cube.size.x + cube.inflate * 2F;
+            float effectiveHeight = cube.size.y + cube.inflate * 2F;
+            float effectiveDepth = cube.size.z + cube.inflate * 2F;
+            float newWidth = effectiveWidth - this.insetPixels * 2F;
+            float newHeight = effectiveHeight - this.insetPixels * 2F;
+            float newDepth = effectiveDepth - this.insetPixels * 2F;
+
+            if (newWidth <= 0F || newHeight <= 0F || newDepth <= 0F)
+            {
+                return;
+            }
+
+            float centerX = (cube.origin.x + cube.size.x * 0.5F) / 16F;
+            float centerY = (cube.origin.y + cube.size.y * 0.5F) / 16F;
+            float centerZ = (cube.origin.z + cube.size.z * 0.5F) / 16F;
+            float scaleX = newWidth / effectiveWidth;
+            float scaleY = newHeight / effectiveHeight;
+            float scaleZ = newDepth / effectiveDepth;
+
+            stack.push();
+            moveToPivot(stack, cube.pivot);
+            rotate(stack, cube.rotate);
+            moveBackFromPivot(stack, cube.pivot);
+
+            stack.translate(centerX, centerY, centerZ);
+            stack.scale(scaleX, scaleY, scaleZ);
+            stack.translate(-centerX, -centerY, -centerZ);
+
+            for (ModelQuad quad : cube.quads)
+            {
+                int count = quad.vertices.size();
+
+                if (count != 3 && count != 4)
+                {
+                    continue;
+                }
+
+                this.writeVertex(builder, stack, group, quad.vertices.get(0));
+                this.writeVertex(builder, stack, group, quad.vertices.get(1));
+                this.writeVertex(builder, stack, group, quad.vertices.get(2));
+
+                if (count == 4)
+                {
+                    this.writeVertex(builder, stack, group, quad.vertices.get(0));
+                    this.writeVertex(builder, stack, group, quad.vertices.get(2));
+                    this.writeVertex(builder, stack, group, quad.vertices.get(3));
+                }
+            }
+
+            stack.pop();
         }
     }
 

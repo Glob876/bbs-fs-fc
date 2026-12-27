@@ -5,13 +5,15 @@ import mchorse.bbs_mod.cubic.ModelInstance;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Integrates BBS player models with the optional {@code skinlayers3d} mod.
  * When {@code skinlayers3d} is installed, vanilla players are already rendered
  * with volumetric outer layers by that mod; this helper swaps BBS's flat
  * player models to their matching built-in {@code _3d} equivalents at render
- * time without mutating saved form data.
+ * time without mutating saved form data, and identifies Emoticons models whose
+ * BOBJ meshes receive procedural 3D outer layers on load.
  */
 public final class SkinLayers3DCompat
 {
@@ -22,6 +24,13 @@ public final class SkinLayers3DCompat
         "player/alex", "player/alex_3d",
         "player/steve_bends", "player/steve_bends_3d",
         "player/alex_bends", "player/alex_bends_3d"
+    );
+
+    private static final Set<String> EMOTICONS_MODELS = Set.of(
+        "emoticons/steve",
+        "emoticons/alex",
+        "emoticons/steve_simple",
+        "emoticons/alex_simple"
     );
 
     private static Boolean modLoaded;
@@ -40,6 +49,20 @@ public final class SkinLayers3DCompat
         }
 
         return modLoaded;
+    }
+
+    /**
+     * Returns whether the given model ID is one of the built-in Emoticons player
+     * models that should have its outer skin layers extruded into 3D voxels.
+     */
+    public static boolean isEmoticonsModel(String modelId)
+    {
+        if (modelId == null || modelId.isEmpty())
+        {
+            return false;
+        }
+
+        return EMOTICONS_MODELS.contains(modelId);
     }
 
     /**

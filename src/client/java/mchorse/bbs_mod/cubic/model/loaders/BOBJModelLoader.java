@@ -6,12 +6,14 @@ import mchorse.bbs_mod.bobj.BOBJChannel;
 import mchorse.bbs_mod.bobj.BOBJGroup;
 import mchorse.bbs_mod.bobj.BOBJKeyframe;
 import mchorse.bbs_mod.bobj.BOBJLoader;
+import mchorse.bbs_mod.client.SkinLayers3DCompat;
 import mchorse.bbs_mod.cubic.ModelInstance;
 import mchorse.bbs_mod.cubic.data.animation.Animation;
 import mchorse.bbs_mod.cubic.data.animation.AnimationPart;
 import mchorse.bbs_mod.cubic.data.animation.Animations;
 import mchorse.bbs_mod.cubic.model.ModelManager;
 import mchorse.bbs_mod.cubic.model.bobj.BOBJModel;
+import mchorse.bbs_mod.cubic.model.bobj.Emoticons3DLayerBuilder;
 import mchorse.bbs_mod.data.types.MapType;
 import mchorse.bbs_mod.math.Constant;
 import mchorse.bbs_mod.math.molang.MolangParser;
@@ -70,7 +72,19 @@ public class BOBJModelLoader implements IModelLoader
 
             if (!compiledMeshes.isEmpty())
             {
-                BOBJModel bobjModel = new BOBJModel(armature, compiledMeshes, id.startsWith("emoticons") && id.endsWith("_simple"));
+                boolean isSimpleEmoticon = id.startsWith("emoticons") && id.endsWith("_simple");
+                boolean useEmoticons3D = SkinLayers3DCompat.isActive() && SkinLayers3DCompat.isEmoticonsModel(id);
+
+                if (useEmoticons3D)
+                {
+                    compiledMeshes = Emoticons3DLayerBuilder.build(compiledMeshes);
+
+                    /* Standard linear blend skinning is required for extruded pixel voxels;
+                     * BOBJModelSimpleVAO assumes the original unsubdivided joint seams. */
+                    isSimpleEmoticon = false;
+                }
+
+                BOBJModel bobjModel = new BOBJModel(armature, compiledMeshes, isSimpleEmoticon);
 
                 bobjData.initiateArmatures();
 

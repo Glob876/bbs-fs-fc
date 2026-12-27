@@ -37,6 +37,7 @@ run_server/
 # java
 
 logs/
+*.log
 hs_err_*.log
 replay_*.log
 *.hprof

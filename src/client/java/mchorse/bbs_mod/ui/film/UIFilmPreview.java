@@ -16,11 +16,14 @@ import mchorse.bbs_mod.ui.framework.UIScreen;
 import mchorse.bbs_mod.film.Films;
 import mchorse.bbs_mod.graphics.texture.Texture;
 import mchorse.bbs_mod.graphics.window.Window;
+import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.settings.ui.UISettingsOverlayPanel;
+import mchorse.bbs_mod.settings.values.ui.ValueReferenceImage;
 import mchorse.bbs_mod.ui.Keys;
 import mchorse.bbs_mod.ui.UIKeys;
 import mchorse.bbs_mod.ui.film.controller.UIMotionPathContextMenu;
 import mchorse.bbs_mod.ui.film.controller.UIOnionSkinContextMenu;
+import mchorse.bbs_mod.ui.film.controller.UIReferenceImageContextMenu;
 import mchorse.bbs_mod.ui.film.controller.OrbitViewGizmo;
 import mchorse.bbs_mod.ui.film.controller.UIFilmController;
 import mchorse.bbs_mod.ui.film.utils.UICameraUtils;
@@ -49,6 +52,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4fStack;
 import org.joml.Vector2i;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -75,6 +80,7 @@ public class UIFilmPreview extends UIElement
 
     public UIIcon onionSkin;
     public UIIcon motionPath;
+    public UIIcon referenceImage;
     public UIIcon plause;
     public UIIcon teleport;
     public UIIcon flight;
@@ -111,6 +117,9 @@ public class UIFilmPreview extends UIElement
         this.motionPath = new UIIcon(Icons.CURVES, (b) -> this.openMotionPath());
         this.motionPath.highlight(() -> this.panel.getController().getMotionPath().enabled.get(), Direction.BOTTOM);
         this.motionPath.tooltip(UIKeys.FILM_CONTROLLER_MOTION_PATH_TITLE);
+        this.referenceImage = new UIIcon(Icons.IMAGE, (b) -> this.openReferenceImage());
+        this.referenceImage.highlight(() -> BBSSettings.editorReferenceImage.enabled.get() && BBSSettings.editorReferenceImage.texture.get() != null, Direction.BOTTOM);
+        this.referenceImage.tooltip(UIKeys.FILM_CONTROLLER_REFERENCE_IMAGE_TITLE);
         this.plause = new UIIcon(() -> this.panel.isRunning() ? Icons.PAUSE : Icons.PLAY, (b) -> this.panel.togglePlayback());
         this.plause.tooltip(UIKeys.CAMERA_EDITOR_KEYS_EDITOR_PLAUSE);
         this.plause.context((menu) ->
@@ -243,7 +252,7 @@ public class UIFilmPreview extends UIElement
             });
         });
 
-        this.icons.add(this.onionSkin, this.motionPath, this.teleport, this.flight, this.plause, this.control, this.perspective, this.recordReplay, this.recordVideo);
+        this.icons.add(this.onionSkin, this.motionPath, this.referenceImage, this.teleport, this.flight, this.plause, this.control, this.perspective, this.recordReplay, this.recordVideo);
         this.add(this.icons);
 
         for (Function<UIFilmPreview, UIElement> factory : OVERLAYS)
@@ -277,6 +286,11 @@ public class UIFilmPreview extends UIElement
     public void openMotionPath()
     {
         this.getContext().replaceContextMenu(new UIMotionPathContextMenu(this.panel, this.panel.getController().getMotionPath()));
+    }
+
+    public void openReferenceImage()
+    {
+        this.getContext().replaceContextMenu(new UIReferenceImageContextMenu(BBSSettings.editorReferenceImage));
     }
 
     private void exportQueueFromTabs()
@@ -486,6 +500,8 @@ public class UIFilmPreview extends UIElement
             context.batcher.texturedBox(texture.id, Colors.WHITE, area.x, area.y, area.w, area.h, 0, texture.height, texture.width, 0, texture.width, texture.height);
         }
 
+        this.renderReferenceImage(context, area);
+
         this.hud.begin(area);
         this.hud.reserve(PreviewHud.Anchor.BOTTOM_CENTER, area.ey() - this.icons.area.y);
 
@@ -607,6 +623,112 @@ public class UIFilmPreview extends UIElement
 
         context.batcher.clip(this.area, context);
         super.render(context);
+        context.batcher.unclip(context);
+    }
+
+    private void renderReferenceImage(UIContext context, Area area)
+    {
+        ValueReferenceImage settings = BBSSettings.editorReferenceImage;
+
+        if (settings == null || !settings.enabled.get())
+        {
+            return;
+        }
+
+        float opacity = settings.opacity.get();
+
+        if (opacity <= 0F)
+        {
+            return;
+        }
+
+        Link link = settings.texture.get();
+
+        if (link == null)
+        {
+            return;
+        }
+
+        if (settings.cameraOnly.get())
+        {
+            boolean isProjectCamera = this.panel.getController().getPovMode() == UIFilmController.CAMERA_MODE_CAMERA
+                && !this.panel.isFlying();
+
+            if (!isProjectCamera)
+            {
+                return;
+            }
+        }
+
+        Texture referenceTexture = BBSModClient.getTextures().getTexture(link);
+
+        if (referenceTexture == null || referenceTexture == BBSModClient.getTextures().getError())
+        {
+            return;
+        }
+
+        if (referenceTexture.width <= 0 || referenceTexture.height <= 0 || area.w <= 0 || area.h <= 0)
+        {
+            return;
+        }
+
+        referenceTexture.bind();
+        referenceTexture.setFilter(settings.smooth.get() ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+        referenceTexture.setWrap(GL13.GL_CLAMP_TO_EDGE);
+
+        float baseWidth;
+        float baseHeight;
+
+        if (settings.stretch.get())
+        {
+            baseWidth = area.w;
+            baseHeight = area.h;
+        }
+        else
+        {
+            float textureAspect = referenceTexture.width / (float) referenceTexture.height;
+            float frameAspect = area.w / (float) area.h;
+
+            if (textureAspect > frameAspect)
+            {
+                baseWidth = area.w;
+                baseHeight = area.w / textureAspect;
+            }
+            else
+            {
+                baseHeight = area.h;
+                baseWidth = area.h * textureAspect;
+            }
+        }
+
+        float scale = settings.scale.get();
+        float drawWidth = baseWidth * scale;
+        float drawHeight = baseHeight * scale;
+        float centerX = area.mx() + settings.offsetX.get() * area.w;
+        float centerY = area.my() + settings.offsetY.get() * area.h;
+        float drawX = centerX - drawWidth / 2F;
+        float drawY = centerY - drawHeight / 2F;
+
+        boolean flipHorizontal = settings.flipX.get();
+        float u1 = flipHorizontal ? referenceTexture.width : 0F;
+        float u2 = flipHorizontal ? 0F : referenceTexture.width;
+        int color = Colors.setA(Colors.WHITE, opacity);
+
+        context.batcher.clip(area, context);
+        context.batcher.texturedBox(
+            referenceTexture,
+            color,
+            drawX,
+            drawY,
+            drawWidth,
+            drawHeight,
+            u1,
+            0F,
+            u2,
+            referenceTexture.height,
+            referenceTexture.width,
+            referenceTexture.height
+        );
         context.batcher.unclip(context);
     }
 
